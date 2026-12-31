@@ -1,0 +1,597 @@
+{
+  "revision": "2e0a6a1091a099252072d738d1ab7394245256b8",
+  "files": {
+    "bridge": {
+      "origin": "assets/resource/base/image/主页UI/休伯利安主界面.png",
+      "sha256": "83fa185e2b45667a67c4c1e036e3f891b4bfd8c024b2251ab5a396e66f8320ee"
+    },
+    "bridge_mask": {
+      "origin": "assets/resource/base/image/主页UI/休伯利安主界面绿幕.png",
+      "sha256": "97149c55d425dd7362f87995aa96200ce5e4480ddd5840ff1c3f8e039495637a"
+    },
+    "dorm": {
+      "origin": "assets/resource/base/image/主页UI/家园.png",
+      "sha256": "de5115d3b82006670c755e6392fa6cfb478f107ac8016199e7608bd8cac5c196"
+    },
+    "missions": {
+      "origin": "assets/resource/base/image/主页UI/任务.png",
+      "sha256": "2056dc577d31079168a0ed9a05f142798d3e20d15e7456f9db00e9ab8f2dc8ac"
+    },
+    "armada": {
+      "origin": "assets/resource/base/image/主页UI/舰团.png",
+      "sha256": "bd5fd057241817a0498071647169d5756da059ef4873f561afd049dfef0b2ccd"
+    },
+    "mail": {
+      "origin": "assets/resource/base/image/主页UI/邮件.png",
+      "sha256": "a44ac70deb5ad94d9ab3663b4c26c1e30aed43fbe279567b6fa389c7f862230d"
+    },
+    "mail_alt": {
+      "origin": "assets/resource/base/image/主页UI/邮件图标2.png",
+      "sha256": "2937221b7856d21b2cda75700a57410b939d0a58c7439c21ff6b4da6ae5a6ed1"
+    },
+    "attack": {
+      "origin": "assets/resource/base/image/通用/主页的出击.png",
+      "sha256": "edc41348cf7c78a489a44d04963d1cc75f9f0cf6d4fedb63407afac86284449c"
+    },
+    "back": {
+      "origin": "assets/resource/base/image/通用/左上角返回.png",
+      "sha256": "9be4bb0fc23aac7a5764b703f337b28e012ec80ccba65ccf56a1c31d9c972675"
+    },
+    "home": {
+      "origin": "assets/resource/base/image/通用/点击返回主菜单.png",
+      "sha256": "2215d9e9fb2b0a94373baf7dbf94d1e314352da79f62664199573dad51d1cd2c"
+    },
+    "home_alt": {
+      "origin": "assets/resource/base/image/通用/点击返回主菜单2.png",
+      "sha256": "7621767e671b6d7d43ad17392bf97420dbd2ef00b48ad52dff3ac3de82a7232f"
+    },
+    "close": {
+      "origin": "assets/resource/base/image/通用/叉叉.png",
+      "sha256": "4c3b51e70b7975d3423f2f730083c27411eeed20cb556ce152b014d0fb40f70f"
+    },
+    "reward_close": {
+      "origin": "assets/resource/base/image/通用/红叉叉.png",
+      "sha256": "bdeccd12b78bac9282647e9edc1f7f7b53156b42fb6266f746d6260b57264a44"
+    },
+    "coin": {
+      "origin": "assets/resource/base/image/日常/家园/资源领取/家园-金币.png",
+      "sha256": "7747b9220bfcd03f1e705127742a08e094fb2b4eed15101363cefb6acccb5572"
+    },
+    "coin_full": {
+      "origin": "assets/resource/base/image/日常/家园/资源领取/金币-满溢.png",
+      "sha256": "26398cb81a8008e372ec988f9ffeb1b539ab7050199705209749366c3cc34968"
+    },
+    "stamina": {
+      "origin": "assets/resource/base/image/日常/家园/资源领取/家园-体力.png",
+      "sha256": "441082cc6b05a6f85aa142ea325dc1181139fb6439ada97f55c9e2027c292445"
+    },
+    "stamina_full": {
+      "origin": "assets/resource/base/image/日常/家园/资源领取/体力-满溢.png",
+      "sha256": "49d048eed45a326931d7412d7452154fcfdc382f942e1237de11963504674724"
+    },
+    "stamina_zero": {
+      "origin": "assets/resource/base/image/日常/家园/资源领取/可领取体力为0.png",
+      "sha256": "f0e48c13fd17b4964157622360795bc14c13cb4ab142ca5c7f65ab6c8e8ede06"
+    },
+    "jobs": {
+      "origin": "assets/resource/base/image/日常/家园/打工/处于打工界面-设置.png",
+      "sha256": "6a48e78d006c5c95854020d0dcaa50f25984f83c73b12f2358fc171105a7f1d1"
+    },
+    "job_warn": {
+      "origin": "assets/resource/base/image/日常/家园/打工/存在不可执行的S+打工.png",
+      "sha256": "ee4e372eb9f6e7e9f5923fc0ffed9e234e29203a82e6384eb1204a8c8bb412a9"
+    },
+    "exp_mats": {
+      "origin": "assets/resource/base/image/日常/家园/远征/已选中材料.png",
+      "sha256": "d0fdd6f6a279167a6146e5d1c7199ac2d47fb9dd19d50e595f44df18508249f8"
+    },
+    "exp_pieces": {
+      "origin": "assets/resource/base/image/日常/家园/远征/已选中碎片.png",
+      "sha256": "a9e0dd1d02c6c62c10dbbd38ae0d45ad70acc0ed3a1aa566e903a8f99126ede7"
+    },
+    "materials": {
+      "origin": "assets/resource/base/image/日常/材料远征/材料远征.png",
+      "sha256": "34256618d2a4ce555ff7fa3cfaf7efa626a9965bde200b1b4209d2af52fe5cc3"
+    },
+    "material_hub": {
+      "origin": "assets/resource/base/image/日常/材料远征/材料远征-已进入.png",
+      "sha256": "757ac0e739de90cf924c1c7fce91505fda3bb26367b4744a43ca3555dfe46530"
+    },
+    "material_lite": {
+      "origin": "assets/resource/base/image/日常/材料远征/一键减负.png",
+      "sha256": "2dd2f3feb701bdcca2a739101fa161f58835be356fdb995c9f8e6f0d3f8301fd"
+    },
+    "weekday": {
+      "origin": "assets/resource/base/image/日常/材料远征/曜日材料.png",
+      "sha256": "228b32f506258500c724b3189d34b7a2c36aff1eea6aba5e5a8ea3fb2e566aa5"
+    },
+    "bp": {
+      "origin": "assets/resource/base/image/日常/任务奖励领取/先锋凭证.png",
+      "sha256": "e85164bee2cdd139b54977d4cf14658c31032c20125a08188b205d579df5e76f"
+    },
+    "bp_box": {
+      "origin": "assets/resource/base/image/日常/任务奖励领取/作战历练箱.png",
+      "sha256": "45b4793038c498cf7aa7b1eaa8541d63eca7d3aafe6cc88dfd86848d3753c7d0"
+    },
+    "bp_check": {
+      "origin": "assets/resource/base/image/日常/任务奖励领取/凭证领取-勾勾.png",
+      "sha256": "c58e05c5761b2c4a64d4e83ca4b3fbcd7adec234ec27ab4719652aa08018aff3"
+    },
+    "activity": {
+      "origin": "assets/resource/base/image/日常/奖励领取/日常活跃奖励领取/已进入活跃度奖励界面.png",
+      "sha256": "8639d28723942f3eeb1f743b443a38fa6f0cd08933ebd36a8081178dc36d2cc4"
+    },
+    "activity_reward": {
+      "origin": "assets/resource/base/image/日常/奖励领取/日常活跃奖励领取/可领取.png",
+      "sha256": "f705cbada49c1ac17c3ac5094020d045b87179f8dfb5ea7112397d9c4d68fc6d"
+    },
+    "activity_claimed": {
+      "origin": "assets/resource/base/image/日常/奖励领取/日常活跃奖励领取/已领取.png",
+      "sha256": "2ed8c753bb1286a71d902b73e391e6f9f11ead6d19420b8d2d26af1a799c3336"
+    },
+    "activity_end": {
+      "origin": "assets/resource/base/image/日常/奖励领取/日常活跃奖励领取/请明日.png",
+      "sha256": "333512db647965dd5869cab423f63b105dddcd2eceeded45a2a27d85d66811b5"
+    },
+    "activity_success": {
+      "origin": "assets/resource/base/image/日常/奖励领取/日常活跃奖励领取/领取成功弹窗.png",
+      "sha256": "ef3e6660f0badca06f8d0da1470568eeab513352f460ee9bb6c5728e0805ac04"
+    },
+    "activity_preview": {
+      "origin": "assets/resource/base/image/日常/奖励领取/日常活跃奖励领取/奖励预览.png",
+      "sha256": "78cfbb8baa6119a08d9bb2ce4e83b7161f7c89cc96d87d61b68790f0b54b55c8"
+    },
+    "activity_all": {
+      "origin": "assets/resource/base/image/日常/任务奖励领取/活跃度领完了.png",
+      "sha256": "3d2dd771f28b0e9c159c2003ac63d5a8778c5305e61ad0c60495ba4537605063"
+    },
+    "activity_chest": {
+      "origin": "assets/resource/base/image/日常/任务奖励领取/活跃度奖励.png",
+      "sha256": "680ae46036ce5b901e7b63eb2388e08c61cf90207a7ea5528ff02b01868502f0"
+    },
+    "armada_reward": {
+      "origin": "assets/resource/base/image/日常/舰团/每周总活跃/舰团周活跃-可领取标志.png",
+      "sha256": "511806f1e91c6c9a1c21e67d8fa81e83da882ad63f31da92a1cc78ae39ab9a76"
+    },
+    "armada_none": {
+      "origin": "assets/resource/base/image/日常/舰团/每周总活跃/舰团周活跃-不可领取标志.png",
+      "sha256": "7a47e9eeab3db4386d4a0e5a55ab321b83e97042cccd65da3de37272651e1490"
+    },
+    "armada_taken": {
+      "origin": "assets/resource/base/image/日常/舰团/每周总活跃/舰团周活跃奖励已领取.png",
+      "sha256": "7d046128465760d0ee584a2dec6fdeda3a90187e02767c3b06bba47e2b99ea65"
+    },
+    "interact_gear": {
+      "origin": "assets/resource/base/image/周常/往世乐土/寻路/交互按钮-猫猫商店用.png",
+      "sha256": "5ac2ec5743f99495f184552c41ab18c8ae431ab764e277c02f571f2f2db2d139"
+    },
+    "gold_coin": {
+      "origin": "assets/resource/base/image/商店/每日/后勤终端/货币金币.png",
+      "sha256": "b1f0f956fd649eaad5a061b108f7f6780bec81995e531aa7b2b34186a8604219"
+    },
+    "commission": {
+      "origin": "assets/resource/base/image/日常/舰团/每日舰团委托/已进入每日舰团委托界面.png",
+      "sha256": "dc3bcfa7494ece7ab458914c8a79e6fc653cc88b7cbd770a33124b4b5ebd994b"
+    },
+    "quiz": {
+      "origin": "assets/resource/base/image/日常/答题/每周考题.png",
+      "sha256": "7c1356156d7bcc02bba2e8fbf8378ac07fca35399bb67e4086f4e382d025b70d"
+    },
+    "frontier": {
+      "origin": "assets/resource/base/image/日常/拓境战幕/拓境战幕.png",
+      "sha256": "28f3d8ea2e266586694f6bc6fdcdcddaf4ef6301af45b1cae173b5460a2e5a49"
+    },
+    "frontier_done": {
+      "origin": "assets/resource/base/image/日常/拓境战幕/拓境战幕-减负完成.png",
+      "sha256": "87547e3589987ee1d2259c24cb74d4797575eabc5116be6268091021d89577c7"
+    },
+    "frontier_done2": {
+      "origin": "assets/resource/base/image/日常/拓境战幕/拓境战幕-减负完成2.png",
+      "sha256": "255d9640e25f6fd129ba3090fcc6753dc9c24ad8a0b9afeb4e81ef87479e5184"
+    },
+    "frontier_back": {
+      "origin": "assets/resource/base/image/日常/拓境战幕/拓境战幕-返回.png",
+      "sha256": "0a0ce0064b9992a866657c9954590e2516c27aab9e412a05b2da337dcc470692"
+    },
+    "arena": {
+      "origin": "assets/resource/base/image/周常/记忆战场/记忆战场入口.png",
+      "sha256": "d1326c9c394eaf695e86aeb259943aacd7718ceaa36939fe077893f500b1d55b"
+    },
+    "arena_hub": {
+      "origin": "assets/resource/base/image/周常/记忆战场/已进入记忆战场.png",
+      "sha256": "f728f300d04e500f04e4926c948dfdb051d727bb3770fa04e252473e6c4b4c25"
+    },
+    "arena_selected": {
+      "origin": "assets/resource/base/image/周常/记忆战场/记忆战场-选中框.png",
+      "sha256": "5eaa5c2493093046b59f603d63b836ff65d0cbbc9327622c1dd3d2edd1868d90"
+    },
+    "arena_limit": {
+      "origin": "assets/resource/base/image/周常/记忆战场/入口处次数耗尽.png",
+      "sha256": "451b1b3209f97236a94b8b88a945a1629bd6af85f85abffc2158daa385e2b160"
+    },
+    "abyss": {
+      "origin": "assets/resource/base/image/周期性任务/超弦空间/超弦空间入口.png",
+      "sha256": "432594de1aa8d87c168d4b0965e8cf1c39ddac34e495f72e2a93601cd3f1cff7"
+    },
+    "abyss_done": {
+      "origin": "assets/resource/base/image/周期性任务/超弦空间/超限奖励已领取.png",
+      "sha256": "ba3cb57b242f9341f555e62ded9b3b08b672340f74ff02897256c3427b9430d2"
+    },
+    "mirage": {
+      "origin": "assets/resource/base/image/周常/万象虚境/万象虚境入口.png",
+      "sha256": "b847fef0c956ad35146868b59ddb84509a949a5fd09bbc7c136298b53cf37547"
+    },
+    "ice": {
+      "origin": "assets/resource/base/image/周常/万象虚境/幽寒之槛.png",
+      "sha256": "588e267ca274d6d7deb176d8d644b1640ef984f2e9e3767b141045e6b1709734"
+    },
+    "fire": {
+      "origin": "assets/resource/base/image/周常/万象虚境/煌然之地.png",
+      "sha256": "dba75644f76d158dd410f21e0bfe0ec71f93d95b6c69eb8b35d98ff445098731"
+    },
+    "lightning": {
+      "origin": "assets/resource/base/image/周常/万象虚境/轰鸣之殿.png",
+      "sha256": "a1b28eb5ec4cc1d52bc6f38189603b0a37ebc687a216b00252d8c257ff34c1b7"
+    },
+    "physical": {
+      "origin": "assets/resource/base/image/周常/万象虚境/千刃之冢.png",
+      "sha256": "6e0b6b545063e3309c84bc77ed9d036d00ff79395ef18e087755075600b1c4c2"
+    },
+    "mirage_floor": {
+      "origin": "assets/resource/base/image/周常/万象虚境/燃素-已进入层数选择界面.png",
+      "sha256": "a9d6c56381b0d90c19dbca73dd3bc67ec792137d503070a10915d601fd82fd57"
+    },
+    "mirage_free": {
+      "origin": "assets/resource/base/image/周常/万象虚境/不消耗时序通行证.png",
+      "sha256": "a97c9f0e9f22d233ce9a3a5359503239447df4a142cfd35915b628f6b94bb1e2"
+    },
+    "mirage_spend": {
+      "origin": "assets/resource/base/image/周常/万象虚境/消耗时序通行证.png",
+      "sha256": "8cda2a1d55c60f0965eb7a49eb489693327a4d90c4e9f508afbe9a76075af823"
+    },
+    "preset_selected": {
+      "origin": "assets/resource/base/image/周期性任务/超弦空间/已选中所选编队.png",
+      "sha256": "046561fdc4512162d2f5cfa374fe81aec7d1e79204a25fc919a196e973183906"
+    },
+    "preset_alt": {
+      "origin": "assets/resource/base/image/周常/记忆战场/出击模式/记忆战场-已选中所需编队_位置.png",
+      "sha256": "dbf66b54201198efa1abe00e6034716ba072b2507e5e7e587d51ca2743d0f06a"
+    },
+    "pause": {
+      "origin": "assets/resource/base/image/战斗相关/战中检查/战斗中.png",
+      "sha256": "306061b50bc5f66542fbd59c8faf7cf6742e50cd64b45504889b01655d477e1f"
+    },
+    "arena_hud": {
+      "origin": "assets/resource/base/image/周常/记忆战场/出击模式/记忆战场-战中.png",
+      "sha256": "4a3e86c6e7d5850e4940cd4a9898c76ff799ea9abd50eb5a86f58839c335df63"
+    },
+    "abyss_hud": {
+      "origin": "assets/resource/base/image/周期性任务/超弦空间/超弦空间-战斗中.png",
+      "sha256": "c0f0d8be75247f7ec4af4f869886c233b327ca4be097bc5281615984736d4c3b"
+    },
+    "attack_off": {
+      "origin": "assets/resource/resource_win32/image/战斗相关/战中检查/战后禁用普攻-PC.png",
+      "sha256": "a1f1b61fd2271eaac3a25a4ee6e624f060f5ba14dacab35b396fa1e81895eb23"
+    },
+    "dodge_hud": {
+      "origin": "assets/resource/base/image/周常/万象虚境/战斗/正在战斗.png",
+      "sha256": "6b5f75c6a3b0346e8e8b2e4996ade61a3bc4afe8b1c09fec633229980d194f40"
+    },
+    "ring": {
+      "origin": "assets/resource/base/image/战斗相关/星之环/无存之仪-可开启.png",
+      "sha256": "f5bb38240afcc862d0e125122c1417f7ef85f031d3783f66bd2ca13b97064ee0"
+    },
+    "elf": {
+      "origin": "assets/resource/base/image/战斗相关/人偶-亮.png",
+      "sha256": "a1604b244d01d44338a7e0b594124aea964c13a739b96c1357cab88682ec3612"
+    },
+    "vita_gauge": {
+      "origin": "assets/resource/base/image/战斗相关/乐土/薇塔/能量条满.png",
+      "sha256": "e1deab12fa124f62b3dbe292c17e248e3e55f6934098fca96d9ad48133578276"
+    },
+    "vita_build": {
+      "origin": "assets/resource/base/image/战斗相关/乐土/薇塔/普通开机甲.png",
+      "sha256": "258355400544fb7cb878f98aa7d9c522aed25e4ffba0fe4b35255ee4ec967f68"
+    },
+    "vita_mech": {
+      "origin": "assets/resource/base/image/战斗相关/乐土/薇塔/机甲形态.png",
+      "sha256": "d771aa5bf189f27e7b17c9611fa076636086354ba1f1595fb9ea0c5a18c6ae15"
+    },
+    "hua_ult": {
+      "origin": "assets/resource/base/image/战斗相关/乐土/崩落华/崩落华-可开大.png",
+      "sha256": "23b1b340c32072c9871e537a85fb0c6943574f713644357805a5a5bd1d50af89"
+    },
+    "hua_ring": {
+      "origin": "assets/resource/base/image/战斗相关/乐土/崩落华/崩落华-可开大_星之环.png",
+      "sha256": "a0426db7297f20bb92a1d042536d486c45122e528d35765438e628fd3041841e"
+    },
+    "elysia_ult": {
+      "origin": "assets/resource/base/image/战斗相关/乐土/主播爱莉/可释放-爱愿妖精大招.png",
+      "sha256": "08f35978d6adcf86dedd73cd40f47a937eef1ccf602f6074b890473d7068bc6f"
+    },
+    "elysia_ring": {
+      "origin": "assets/resource/base/image/战斗相关/乐土/主播爱莉/天衍之杯-可开启-PC.png",
+      "sha256": "ff65f2caee13b0cc101e501a215d691a089c134e99d834b87382187ca93dd545"
+    },
+    "truth": {
+      "origin": "assets/resource/resource_win32/image/自动战斗索引/真理之律者.png",
+      "sha256": "664352e61fd40afa5b110764440b1e8515dfe774dcfea5844eb78d50c7bb6afe"
+    },
+    "hua": {
+      "origin": "assets/resource/base/image/自动战斗索引/崩落符.png",
+      "sha256": "e0b203669754c598ff37027f8205c75148a4318ffc4a25a1b3cd2a1c80b5d9fb"
+    },
+    "elysia": {
+      "origin": "assets/resource/base/image/自动战斗索引/爱愿妖精.png",
+      "sha256": "8d755d54f3413a8c0889413261682f5aba384c76fbc003c173466277abd47ab6"
+    },
+    "vita": {
+      "origin": "assets/resource/base/image/自动战斗索引/孑遗千星.png",
+      "sha256": "c0173d6da7d15d1f89a6db9f629e80aea806de034adee174f5c9823a13b43a31"
+    },
+    "spark": {
+      "origin": "assets/resource/base/image/自动战斗索引/炽愿吉星.png",
+      "sha256": "d06749c7761efd3a1b0b6bb4828cac1914ff40f6d1f60fb8064ff7c871355380"
+    },
+    "er_entry": {
+      "origin": "assets/resource/base/image/周常/往世乐土/导航/往世乐土入口.png",
+      "sha256": "ef28bd9b0d4d93590277d24dca820b67a194cbef60d299a8dbcae77e0b0adb2f"
+    },
+    "er_deep": {
+      "origin": "assets/resource/base/image/周常/往世乐土/导航/已进入乐土深层序列.png",
+      "sha256": "27285dc21eb39278f9e42cbfaf7b7ac5b4296b89ce9845d97ec0c63488ce03ed"
+    },
+    "er_party": {
+      "origin": "assets/resource/base/image/周常/往世乐土/导航/已进入三位选择界面.png",
+      "sha256": "cc32ca26d3bb2a9955a1370150fd85dd0268c75498913090b0852b3320367e1c"
+    },
+    "er_normal": {
+      "origin": "assets/resource/base/image/周常/往世乐土/导航/普通战斗.png",
+      "sha256": "dff8819ef15666465a01433ec914ac5e75419867817c2b640809af841bcb68bc"
+    },
+    "er_sign": {
+      "origin": "assets/resource/base/image/周常/往世乐土/刻印选择/已进入界面.png",
+      "sha256": "1dbea7b16b7de68abc4c84479be614a55e23ac4005481997ba9632d3fd9d4b3e"
+    },
+    "er_exclusive": {
+      "origin": "assets/resource/base/image/周常/往世乐土/刻印选择/已进入界面_真我.png",
+      "sha256": "fcba30dd413f1687662df6d59e97f990d70854dfe2c06c4d6cd4879d53da565e"
+    },
+    "er_week": {
+      "origin": "assets/resource/base/image/周常/往世乐土/领奖/周常领奖入口.png",
+      "sha256": "c058aa33b6adb5a08f13777e72dd6121fc27face4ca8d8db3d1b04a20ab9241d"
+    },
+    "er_prizes": {
+      "origin": "assets/resource/base/image/周常/往世乐土/领奖/已进入界面.png",
+      "sha256": "cac6df46d372d581556df77c11ce496188e6c81aa1e11aa06c6a26bad8445aa2"
+    },
+    "er_collect": {
+      "origin": "assets/resource/base/image/周常/往世乐土/领奖/点击领奖.png",
+      "sha256": "fb456a9531fac5591d9a3096705bf49c44759a1d766f1582d8dab12afc34eb19"
+    },
+    "er_taken": {
+      "origin": "assets/resource/base/image/周常/往世乐土/领奖/已领取奖励.png",
+      "sha256": "f98a4d9db6f2c2571f72f45d7f761560c74a50d9e37b105374552fa706258e7c"
+    },
+    "er_preview": {
+      "origin": "assets/resource/base/image/周常/往世乐土/领奖/奖励预览.png",
+      "sha256": "11d79036fa9c8e3c6be4186acebd453f66ffe678a2c081251edebd93a1a726cd"
+    },
+    "er_failed": {
+      "origin": "assets/resource/base/image/周常/往世乐土/战斗失败.png",
+      "sha256": "2a307e808b89384f18e1757c65a8dd16d3efca8f0c0a956a92848831c47af262"
+    },
+    "er_end": {
+      "origin": "assets/resource/base/image/周常/往世乐土/领奖/挑战结束.png",
+      "sha256": "916bde12b7d124930e3b1aac70f7710ae68d918d5c21f7568daa47e84e275396"
+    },
+    "er_clear": {
+      "origin": "assets/resource/base/image/周常/往世乐土/领奖/成绩结算.png",
+      "sha256": "51e5a60a236f9d5d8110589328b496844bcfb9073e329d889321310c986de173"
+    },
+    "er_shop": {
+      "origin": "assets/resource/base/image/周常/往世乐土/寻路/已进入猫猫商店.png",
+      "sha256": "ab8894b1180e65f83e4c8cbafce2d73aff86bc4b681a5691a46e7b9dcbaa72cb"
+    },
+    "er_dialog": {
+      "origin": "assets/resource/base/image/周常/往世乐土/对话ing.png",
+      "sha256": "5fc8d8020b56d33c3bca0c59617bd91e400cbb4f88373f6186a7d18773ce7f6c"
+    },
+    "er_no_buff": {
+      "origin": "assets/resource/base/image/周常/往世乐土/未选择增益.png",
+      "sha256": "2535e1df73f69ce91743d48f3d0dedc9547cfd736da97163a5c7a36beb36e2af"
+    },
+    "ow_menu_sakura": {
+      "origin": "assets/resource/base/image/周常/冒险委托/樱色轮回/已进入樱色轮回世界菜单.png",
+      "sha256": "ed79b3d18dfac3eb60ea361eebfbb937b9b7cedd8d77ad8224414d2a859a6791"
+    },
+    "ow_menu_sakura2": {
+      "origin": "assets/resource/base/image/周常/冒险委托/樱色轮回/已进入樱色轮回世界菜单2.png",
+      "sha256": "e3cb01339bb0bfcc80ceb4c8d1a9d4a3d4580dea5c8711bacdcc679daa897cdb"
+    },
+    "ow_menu_hq": {
+      "origin": "assets/resource/base/image/周常/冒险委托/天命总部/已进入天命总部世界菜单.png",
+      "sha256": "795537a05a29d58685a8a051eb4096acb5d7b95136277771dd636dbc4176e1cc"
+    },
+    "ow_menu_apho": {
+      "origin": "assets/resource/base/image/周常/冒险委托/后崩坏书1/已进入后崩一世界菜单.png",
+      "sha256": "0bbc4896be3ef09bd6a5f708c5db4013eaa5ac0cfd0e148cbd3a650fc72ca8c4"
+    },
+    "ow_menu_apho2": {
+      "origin": "assets/resource/base/image/周常/冒险委托/后崩坏书2/后崩2已进入委托室.png",
+      "sha256": "5be1e27a8739f4f8eaa27363801bac8deca902bc081c27d13b4e87973ecc83c8"
+    },
+    "ow_board_sakura": {
+      "origin": "assets/resource/base/image/周常/冒险委托/樱色轮回/樱色轮回-已进入接受委托界面.png",
+      "sha256": "c21557b192bc2c1023152887d08455b89f3e4605bc68d13e6a7d4a30024cfbaf"
+    },
+    "ow_board_hq": {
+      "origin": "assets/resource/base/image/周常/冒险委托/天命总部/天命-已进入接受委托界面.png",
+      "sha256": "8fbe92e33b286a69b0ccf05826875665228461d1f17e7f2fe85e27b35ff96cb0"
+    },
+    "ow_board_apho": {
+      "origin": "assets/resource/base/image/周常/冒险委托/后崩坏书1/已进入接受委托界面.png",
+      "sha256": "0d88464ee83b6508a819c13ac5132d7656e6aacac81e10994c095e8b1a2c7b69"
+    },
+    "ow_board_apho2": {
+      "origin": "assets/resource/base/image/周常/冒险委托/后崩坏书2/后崩2-已进入接受委托界面.png",
+      "sha256": "9bfc23981c7cdf6b9eafddf7128a42f2aaa043ef2864dcb8426aa8793f314b1a"
+    },
+    "ow_activate_sakura": {
+      "origin": "assets/resource/base/image/周常/冒险委托/樱色轮回/樱色轮回点击开启.png",
+      "sha256": "b4f4348e1e01f772e69b083834bd62f5eaad7c068fdb25432bb5b2de2858bf0a"
+    },
+    "ow_activate_hq": {
+      "origin": "assets/resource/base/image/周常/冒险委托/天命总部/天命总部点击开启.png",
+      "sha256": "a3caa2ba7c5af81d0f56e29f63773057275f3316760e7bb58e69e344a2de9f2c"
+    },
+    "ow_activate_apho": {
+      "origin": "assets/resource/base/image/周常/冒险委托/后崩坏书1/后崩一点击开启.png",
+      "sha256": "8331d7eb6906984642d5ba0c1814a4f247ae3a3f4a01332f3129512c84751794"
+    },
+    "ow_activate_apho2": {
+      "origin": "assets/resource/base/image/周常/冒险委托/后崩坏书2/后崩2点击开启.png",
+      "sha256": "10cbd2397cf9b3beda45e2f6acbba4db8285d199936997e7337e46ae0f229522"
+    },
+    "ow_full_sakura": {
+      "origin": "assets/resource/base/image/周常/冒险委托/樱色轮回/樱色轮回-无委托检查.png",
+      "sha256": "8b04e54006f96daea92a13d918b3f3c78c9addd2904cd1578a4a2a4c79d583aa"
+    },
+    "ow_full_hq": {
+      "origin": "assets/resource/base/image/周常/冒险委托/天命总部/天命总部-无委托检查.png",
+      "sha256": "af64a1550bf1ad14a77c040f65b7e34e49b44ff52984e22f9246283ea0a17f67"
+    },
+    "ow_full_apho": {
+      "origin": "assets/resource/base/image/周常/冒险委托/后崩坏书1/后崩坏书一-无委托检查.png",
+      "sha256": "4395ecba4c928edd428949711630e23637030fa4699a59e4f1d10b2e4fa497c3"
+    },
+    "ow_full_apho2": {
+      "origin": "assets/resource/base/image/周常/冒险委托/后崩坏书2/后崩2-无委托检查.png",
+      "sha256": "e6aa1aeb7d77e4ea45b5ab3dc50dc3343b02dfd19d7399986f984c74dd6247ba"
+    },
+    "ow_map_apho": {
+      "origin": "assets/resource/base/image/周常/冒险委托/地图切换/后崩1地图选择.png",
+      "sha256": "774a25928e57a71e8ccaa934646236c621f4a420d8d0e9f54a3267b7f1310443"
+    },
+    "ow_map_apho2": {
+      "origin": "assets/resource/base/image/周常/冒险委托/地图切换/冒险委托地图选择-后崩2.png",
+      "sha256": "30a81f43527e7afe47d62857a235d1eaa0253053064a0c70c1de9c84df2b0e0c"
+    },
+    "ow_map_select": {
+      "origin": "assets/resource/base/image/周常/冒险委托/地图切换/已进入地图切换界面.png",
+      "sha256": "05ee161bf7caf2b7aff8133bb422959c0832ce0704787a2b3aa4e3efc06d4445"
+    },
+    "ow_apho_close": {
+      "origin": "assets/resource/base/image/周常/冒险委托/后崩坏书1/后崩1攻略叉叉.png",
+      "sha256": "bc9f4cbac24aa4216c232a5d755ffcc1316e667dee0b8c4ebf16d9db092e05f8"
+    },
+    "ow_hq_crystal": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/天命总部/氵.png",
+      "sha256": "2a9048251a6f87ac6ba8861d6f90ea4e5f7339690d0bc4f3302881130db9c928"
+    },
+    "ow_hq_ae": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/天命总部/逆熵.png",
+      "sha256": "3425a144b9227f2a7631f8d8ade42c7a8f1a2854d2ed977b457c73cadd75cb53"
+    },
+    "ow_hq_core": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/天命总部/虚数核心.png",
+      "sha256": "cc26004ddc5781927c6ece6b7153436644e538d5f3d2f773fbc8fdc4c822d59f"
+    },
+    "ow_hq_skill": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/天命总部/高级技能材料.png",
+      "sha256": "bbfb1f53eb3a90c4ee8bb3aa07642a85f20736eb536139a6cac57368600e539a"
+    },
+    "ow_hq_lens": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/天命总部/空间透镜.png",
+      "sha256": "17f28d0b1d9c0ec66e3eee87b8a9b3129f72f1cab308d72780220903bbd29233"
+    },
+    "ow_hq_phase": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/天命总部/相转移镜面.png",
+      "sha256": "6910cc99bb12f513d88d149cead4dd223a604a0548da5c524cb1135ccb5fb4db"
+    },
+    "ow_hq_shard": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/天命总部/崩坏结晶.png",
+      "sha256": "80174414173b7e793c3997750e91ab65d46427277776e3b0db8f0b555b729c26"
+    },
+    "ow_sakura_ae": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/樱色轮回/逆熵.png",
+      "sha256": "34df396a26aefa339badc4367e2d25f8afaa754fc42ffcb85119adc6523e6846"
+    },
+    "ow_sakura_core": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/樱色轮回/虚数核心.png",
+      "sha256": "f1a257f97fa386778f70fc795a5558ec16ffb4d1a7796b58749594246ecc3db3"
+    },
+    "ow_sakura_skill": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/樱色轮回/高级技能材料.png",
+      "sha256": "5dc3192825b2f1a6f46bf6b7e561a8387104964d5cf8d0c0971c2d9f9d3af826"
+    },
+    "ow_sakura_lens": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/樱色轮回/空间透镜.png",
+      "sha256": "a2266ff840e49dfbf82b24998803335da68e0d07b1e486794b6c878692c3d654"
+    },
+    "ow_sakura_phase": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/樱色轮回/相转移镜面.png",
+      "sha256": "58e86ba099e22f1980e2e25bfdd90f0a7c66fc4a1aee9030003858bb3384a75a"
+    },
+    "ow_sakura_shard": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/樱色轮回/崩坏结晶.png",
+      "sha256": "ae1d46ae01e2702cefdb8ebcc51b63cbcd6c7c8493e3a62eca8c9c7dd5f9f2ce"
+    },
+    "ow_apho_crystal": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书一/氵.png",
+      "sha256": "cbf2d009e2cb8af0697f9d131a3e20a29e2a7d6899b3f058740ce9802e49ef01"
+    },
+    "ow_apho_ae": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书一/逆熵.png",
+      "sha256": "30d96e159c34907896c79587fe86f5fb2fee6622656c668d21ecff64b9a4227a"
+    },
+    "ow_apho_core": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书一/虚数核心.png",
+      "sha256": "db384a7025b3ea8e771a4317bfdf1fdbd3f9949bee61d7819228cf450c7c7c12"
+    },
+    "ow_apho_skill": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书一/高级技能材料.png",
+      "sha256": "602a1092acefca650d45b67f7a6794c6213089cf8083dc93b20e209414faa988"
+    },
+    "ow_apho_lens": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书一/空间透镜.png",
+      "sha256": "5c985d4ecda555fc94c76bf7d7a832e9911b5143dbba0756e5d845cfb9135d98"
+    },
+    "ow_apho_phase": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书一/相转移镜面.png",
+      "sha256": "8b973dc260d3e42120fba2087b3f043fa8a0303f415b4b21194e049d9985d393"
+    },
+    "ow_apho_shard": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书一/崩坏结晶.png",
+      "sha256": "6186058624a0c6d888535b4fb4056a9cc0da39080a165195056356f905924c0e"
+    },
+    "ow_apho2_crystal": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书二/氵.png",
+      "sha256": "3abafb8fd5dc141544ac964816bafe988c2a315b29577157292dd771aaef6805"
+    },
+    "ow_apho2_ae": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书二/逆熵.png",
+      "sha256": "be02a95d904725393877d519de1c743860e063396f84d1e0c196c212e11c8eb4"
+    },
+    "ow_apho2_core": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书二/虚数核心.png",
+      "sha256": "92e96af22b27492aea1ec9a2d7b809cf248eadd12892d850b47145b89d35d844"
+    },
+    "ow_apho2_skill": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书二/高级技能材料.png",
+      "sha256": "680ca84dec8160de2510919f543606828daf297183ba3085c34c911f2b3b1fd1"
+    },
+    "ow_apho2_lens": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书二/空间透镜.png",
+      "sha256": "d428513310e4cdf99b8b9edc9b771b821fba175778f6d105e6ba30bdfcaf390e"
+    },
+    "ow_apho2_phase": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书二/相转移镜面.png",
+      "sha256": "e67e3ce46a98a9bbfa8a9a27034bde1a2a4086176b6272a01ae1b9d1742466d3"
+    },
+    "ow_apho2_shard": {
+      "origin": "assets/resource/base/image/周常/冒险委托/报酬/后崩坏书二/崩坏结晶.png",
+      "sha256": "3b60d154ffbd752c7142e099eedda7367d94e45925c8f7b7424ecf28d4c0943b"
+    }
+  }
+}

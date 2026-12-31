@@ -1,0 +1,71 @@
+"""Offline integrity and smoke checks. No connection to the game."""
+
+import json
+from hashlib import sha256
+
+import numpy as np
+
+from .config import ACTIVITY_GOAL, TASKS, Config
+from .doors import WEIGHTS, detect
+from .flow import Mission
+from .paths import RES
+from .vision import Frame, Hit, engine, template
+
+OCR_DIGESTS = {
+    "det.onnx": "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e",
+    "rec.onnx": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+    "ppocrv6_dict.txt": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d",
+}
+
+
+def check():
+    manifest = json.loads((RES / "templates.json").read_text(encoding="utf8"))
+    files = manifest["files"]
+    for alias, info in files.items():
+        data = (RES / "templates" / (alias + ".png")).read_bytes()
+        if sha256(data).hexdigest() != info["sha256"]:
+            raise ValueError("模板校验不通过 " + alias)
+        template(alias)
+    for name, digest in OCR_DIGESTS.items():
+        if sha256((RES / "ocr" / name).read_bytes()).hexdigest() != digest:
+            raise ValueError("OCR 校验不通过 " + name)
+    ocr = engine()
+    for alias, expected in (("attack", "出击"), ("activity_end", "请明日再来")):
+        words = ocr.read(template(alias)[0])
+        if not any(w.label == expected and w.score > 0.85 for w in words):
+            raise ValueError("OCR 自检失败")
+    config = Config()
+    config.validate()
+    dark = Frame(np.zeros((720, 1280, 3), np.uint8), words=[])
+    if any(Mission(code, config).decide(dark).op in {"click", "walk", "key"} for code in TASKS):
+        raise RuntimeError("空白帧触发了操作")
+    protected = Frame(dark.img, words=[Hit("确认购买", (520, 263, 101, 48))])
+    if any(Mission(code, config).decide(protected).op != "stop" for code in TASKS):
+        raise RuntimeError("购买确认保护失效")
+    counter = dark.img.copy()
+    counter[217:279, 570:740] = (75, 225, 255)
+    words = [Hit("每日历练值", (210, 663, 129, 31)), Hit("领取", (620, 231, 52, 28))]
+    daily = Mission("daily", config)
+    for amount, expected in [(ACTIVITY_GOAL - 1, "daily_claim"), (ACTIVITY_GOAL, "finish")]:
+        screen = Frame(counter, words=[*words, Hit(str(amount), (214, 604, 76, 39))])
+        if daily.decide(screen).tag != expected:
+            raise RuntimeError("每日历练值停止线失效")
+    board = dark.img.copy()
+    icon, _ = template("ow_board_hq")
+    board[580 : 580 + icon.shape[0], 11 : 11 + icon.shape[1]] = icon
+    board[533:588, 1042:1249] = (75, 225, 255)
+    adventure = Mission("adventure", config)
+    for n, expected in [(3, "unconfirmed"), (1, "ow_lite")]:
+        screen = Frame(
+            board, words=[Hit(f"待完成{n}/5", (717, 96, 119, 31)), Hit("一键减负", (1086, 546, 116, 34))]
+        )
+        if n == 3:
+            adventure.commit(adventure.decide(screen))
+        if adventure.decide(screen).tag != expected:
+            raise RuntimeError("冒险委托单项减负保护失效")
+    extra = "可选传送门模型未安装"
+    if WEIGHTS.is_file():
+        if detect(dark):
+            raise RuntimeError("空白画面出现传送门误识别")
+        extra = "乐土传送门模型校验与推理通过"
+    return f"离线自检通过 · {len(files)} 张模板 · 中文 OCR · {len(TASKS)} 项任务 · 600 即停与单笔委托通过 · 空白帧无点击 · 购买保护通过 · {extra}"

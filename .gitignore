@@ -9,6 +9,8 @@ dist/
 data/
 *.log
 *.zip
+*.onnx
+*.onnx
 
 # Local recognition assets are restored by tools/prepare_assets.py.
 resources/ocr/

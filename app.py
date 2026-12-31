@@ -1,0 +1,99 @@
+"""Desktop entry. Opening the panel never initiates a run."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import traceback
+from dataclasses import asdict
+from datetime import datetime
+from pathlib import Path
+
+from bh3.config import TASKS, Config, load_records
+from bh3.paths import DATA
+
+
+def output(data):
+    line = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, indent=2)
+    if sys.stdout:
+        print(line, flush=True)
+    else:
+        DATA.mkdir(parents=True, exist_ok=True)
+        (DATA / "diagnostic.txt").write_text(line + "\n", encoding="utf8")
+
+
+def main():
+    from bh3.windows import dpi_aware
+
+    dpi_aware()
+    parser = argparse.ArgumentParser(description="崩坏3一条龙")
+    cmd = parser.add_mutually_exclusive_group()
+    cmd.add_argument("--probe", action="store_true", help="仅读取前台游戏画面一次")
+    cmd.add_argument("--plan", action="store_true", help="仅显示待执行任务")
+    cmd.add_argument("--image", type=Path, help="分析本地截图，不连接游戏")
+    cmd.add_argument("--check", action="store_true", help="离线验证资源、OCR 和设置")
+    cmd.add_argument("--practice", action="store_true", help="单独运行免费角色教学，需前台和管理员权限")
+    cmd.add_argument("--run", action="store_true", help="仅允许执行已保存的无消耗非战斗任务")
+    cmd.add_argument("--ui-test", type=Path, help="离线渲染各页到 PNG 文件")
+    args = parser.parse_args()
+    if args.probe or args.image:
+        from bh3.inspect import diagnose, probe
+        from bh3.vision import Frame, read_image
+
+        output(asdict(diagnose(Frame(read_image(args.image)))) if args.image else probe())
+        return 0
+    if args.check:
+        from bh3.selftest import check
+
+        Config.load().validate()
+        load_records()
+        output(check())
+        return 0
+    if args.plan or args.run or args.practice:
+        from bh3.lock import single_instance
+        from bh3.run import Runner, Switches
+
+        config = Config.load()
+        plan = ["practice"] if args.practice else config.plan(load_records())
+        config.validate_plan(plan)
+        if args.plan:
+            output([{"任务": TASKS[k].title, "说明": config.describe_cost(k) or TASKS[k].desc} for k in plan])
+            return 0
+        if not args.practice and any(TASKS[k].cost or TASKS[k].combat for k in plan):
+            raise ValueError("含战斗或消耗任务，请在桌面面板确认后执行")
+        if config.launch:
+            raise ValueError("自动启动游戏请在桌面面板确认后执行")
+
+        def emit(code, state, line):
+            if sys.stdout:
+                print(line, flush=True)
+
+        with single_instance():
+            ok = Runner(config, Switches(), emit).run(plan)
+        return 0 if ok else 2
+    from bh3.ui import show
+
+    return show(args.ui_test)
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:  # noqa: BLE001 - final error boundary for the windowed executable
+        if sys.stderr:
+            traceback.print_exc()
+        else:
+            import ctypes
+
+            try:
+                folder = DATA / "logs"
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / f"error-{datetime.now():%Y%m%d-%H%M%S}.log").write_text(
+                    traceback.format_exc(), encoding="utf8"
+                )
+            except OSError:
+                pass
+            if len(sys.argv) == 1:
+                ctypes.windll.user32.MessageBoxW(None, str(exc), "崩坏3一条龙 · 运行异常", 0x10)
+        raise SystemExit(1)
