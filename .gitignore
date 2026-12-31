@@ -1,0 +1,26 @@
+.venv/
+.work/
+.ruff_cache/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+build/
+dist/
+data/
+*.log
+*.zip
+
+# Local recognition assets are restored by tools/prepare_assets.py.
+resources/ocr/
+resources/templates/
+.env
+.env.*
+*.lnk
+*.pem
+*.key
+*.pfx
+*.spec
+*.dmp
+.idea/
+.vscode/
+.coverage
