@@ -240,6 +240,8 @@ def test_deep_default_and_independent_buttons(win, monkeypatch):
     page = win.realm
     assert page.enter.currentText() == REALM_AUTO and page.run.text() == "自动挑战"
     assert page.role.text() == "孑遗千星" and page.auto_buff.isChecked()
+    assert "15 + 15" in page.auto_buff.text()
+    assert "减负战斗" in page.help.text() and "15 + 15" in plan_details(win.value(), ["realm"])
     requested = []
     monkeypatch.setattr(win, "start_one", requested.append)
     page.open_stage.click()
@@ -263,3 +265,24 @@ def test_open_only_keeps_panel_minimized(win, app, monkeypatch):
     app.processEvents()
     assert win.isMinimized() and win.stack.currentWidget() == win.realm
     assert "已打开" in win.flag.text() and win.hud is None
+
+
+def test_realm_saved_buff_status_is_local_and_validated(win):
+    from bh3.config import save_json
+
+    page = win.realm
+    record = win.folder / "realm_buffs.json"
+    page.load_buff_record(win.folder)
+    assert page.buff_record.isHidden()
+    for invalid in ([], {}, {"负荷": [15, 15], "合计": 30, "入口": "其他文字"}):
+        save_json(record, invalid)
+        page.load_buff_record(win.folder)
+        assert page.buff_record.isHidden()
+    save_json(record, {"负荷": [15, 15], "合计": 30, "入口": "减负战斗"})
+    page.load_buff_record(win.folder)
+    assert not page.buff_record.isHidden()
+    assert "15 + 15 = 30" in page.buff_record.text() and "减负战斗" in page.buff_record.text()
+    page.auto_buff.click()
+    assert not win.value().realm_auto_buff
+    page.vita_preset()
+    assert win.value().realm_auto_buff

@@ -175,7 +175,7 @@ def test_resume_never_creates_or_overwrites(frame, bridge_frame):
     assert d.tag == "er_continue" and d.point == (989, 528)
     deep = frame(("深层序列", 956, 142), ("普通战斗", 1127, 589), ("减负战斗", 882, 588))
     assert resume.decide(deep).op == "stop"
-    assert new.decide(deep).tag == "er_normal"
+    assert new.decide(deep).tag == "er_lite"
 
     def ready(role):
         return frame(("深层序列", 959, 157), ("支援角色", 839, 317), (role, 222, 519), ("开战", 1154, 653))

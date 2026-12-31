@@ -10,11 +10,13 @@ from hashlib import sha256
 from .config import REALM_AUTO, REALM_NEW, REALM_RESUME
 from .flow import Step, click, is_signin, stop, wait
 from .inspect import bridge, bridge_buttons, monthly
+from .realm_buffs import PAIR, BuffPlan
 from .vision import normalize
 
 CONTINUE = r"^[继繼][续續]挑[战戰]$"
 QUICK = (976, 515, 304, 205)
-NORMAL = (1010, 478, 270, 152)
+LITE = (779, 510, 256, 118)
+NORMAL = (1035, 510, 245, 118)
 START = (897, 591, 383, 129)
 SLOT = (22, 66, 275, 154)
 PICKER = (
@@ -34,7 +36,8 @@ MENU_PROMPT = (
     r"当前挑战进度|开始战斗|选择刻印|前往兑换|^提示$|^返回游戏$"
 )
 ROLE_GUARD = r"未解锁|尚未拥有|无法出战|无法使用|不可出战|尚未获得|解锁角色|体验卡|试用卡"
-BUFF_ROWS = (47, 125, 128, 409)
+LITE_LABEL = r"^减负(?:战斗|出击)$"
+LITE_LOCKED = r"减负(?:战斗|模式|次数)?(?:不可用|未开启|未解锁|已用尽|已耗尽|已用完|次数不足|暂不可用)"
 # A cropped 开始 is also used in other menus. It is only meaningful with a verified deep screen.
 BATTLE_LABEL = r"^(?:普通战斗|开始战斗|普通出击)$"
 
@@ -106,7 +109,7 @@ def shallow_page(f):
         shallow
         and not (
             f.text("^深层序列$", (701, 28, 522, 250), 0.8)
-            and not f.text("当前挑战进度|继续挑战|出战位|支援位|开始战斗|选择刻印|普通战斗")
+            and not f.text("当前挑战进度|继续挑战|出战位|支援位|开始战斗|选择刻印|普通战斗|减负战斗")
         )
     )
 
@@ -124,7 +127,12 @@ def deep_page(f, reached=False):
     if not (badge or header or reached):
         return False
     controls = f.text("普通战斗|减负战斗|选择增益|增益负荷|增益效果|未选择增益")
-    start = f.text(BATTLE_LABEL, NORMAL, 0.8) or f.match("er_normal", NORMAL, 0.93)
+    start = (
+        f.text(LITE_LABEL, LITE, 0.8)
+        or f.text(BATTLE_LABEL, NORMAL, 0.8)
+        or f.match("er_lite", LITE, 0.94)
+        or f.match("er_normal", NORMAL, 0.93)
+    )
     return bool(controls or start) and bool(badge or header or (reached and controls and start))
 
 
@@ -167,61 +175,26 @@ def close_entrance_notice(f):
     return None
 
 
-def buff_load(f):
-    hit = f.text(r"(?<!\d)(?:[0-9]|[12][0-9]|30)/30(?!\d)", (684, 0, 596, 204), 0.8)
-    if hit:
-        return int(re.search(r"(\d+)/30", hit.label)[1])
-    return None
-
-
-def buff_rows(f):
-    """Match only a labeled load row with a visible effect. Ignore the zero-cost enemy change."""
-    rows = []
-    for t in f.words:
-        if t.inside(BUFF_ROWS) and t.score >= 0.82 and t.label in ("5", "10", "15"):
-            rows.append((int(t.label), t.xy[1]))
-    for cost in (5, 10, 15):
-        if not any(k == cost for k, _ in rows) and (icon := f.match("er_buff_" + str(cost), BUFF_ROWS, 0.94)):
-            rows.append((cost, icon.xy[1]))
-    candidates = []
-    for cost, y in rows:
-        if not 136 <= y <= 513 or any(abs(y - yy) < 26 for other, yy in rows if other != cost):
-            continue
-        area = (172, y - 28, 936, 57)
-        words = [w.label for w in f.words if w.inside(area) and w.score >= 0.72]
-        effect = "".join(words)
-        if not effect or re.search(r"更换|替换|降低自身|无法|禁止|锁定|未解锁|消耗水晶|购买", effect):
-            continue
-        best = next(
-            (
-                i
-                for i, k in enumerate(
-                    (
-                        "星之环",
-                        "星环",
-                        "雷电",
-                        "元素穿透",
-                        "全伤害",
-                        "元素伤害",
-                        "武器技",
-                        "必杀技",
-                        "伤害提高",
-                        "增伤",
-                        "伤害提升",
-                        "能量回复",
-                        "提高",
-                        "提升",
-                    )
-                )
-                if k in effect
-            ),
-            None,
-        )
-        if best is None:
-            continue
-        token = sha256(effect.encode()).hexdigest()[:12]
-        candidates.append((best, cost, y, token))
-    return sorted(candidates)
+def battle_entry(f):
+    """Prefer the left lite button, without treating a cropped or disabled label as available."""
+    lite = f.text(LITE_LABEL, LITE, 0.82) or f.match("er_lite", LITE, 0.94)
+    locked = f.text(LITE_LOCKED) or f.text("未解锁|已用尽|暂不可用|未开启|次数不足", LITE)
+    if not lite and not locked:
+        lite = f.local_text(LITE_LABEL, LITE, confidence=0.83)
+    if lite and not locked:
+        x, y = lite.xy
+        # The available button is gold, the locked variant has a grey background.
+        locked = f.grey((x - 53, y - 19, 106, 38), 1750)
+        if not locked:
+            return click("打开乐土减负战斗准备", lite, tag="er_lite", settle=1.5)
+    if not locked and (f.text("减负", (756, 492, 524, 158), 0.55) or f.match("er_lite", LITE, 0.79)):
+        return wait("减负战斗按钮未读清，暂不选择普通战斗")
+    normal = f.text(BATTLE_LABEL, NORMAL, 0.84)
+    if not normal and not f.text("减负|结算|消耗", NORMAL):
+        normal = f.match("er_normal", NORMAL, 0.93)
+    if normal and not f.grey((normal.xy[0] - 53, normal.xy[1] - 19, 106, 38), 1750):
+        return click("未发现可用减负入口，打开普通战斗准备", normal, tag="er_normal", settle=1.5)
+    return wait("等待可用的减负战斗或普通战斗入口")
 
 
 class RealmEntry:
@@ -230,15 +203,14 @@ class RealmEntry:
         self.hits = hits
         self.collect = collect
         self.open_only = open_only
-        self.buff_pending = None
+        self.buffs = BuffPlan()
         self.last_roster = ""
         self.role_picked = False
         self.role_confirmed = False
 
     def commit(self, d):
-        if d.tag == "er_buff":
-            self.buff_pending = (d.point[1], int(d.proof.split("-", 1)[0]))
-        elif d.tag == "er_role_pick":
+        self.buffs.commit(d)
+        if d.tag == "er_role_pick":
             self.role_picked = True
         elif d.tag == "er_role_ok":
             self.role_confirmed = True
@@ -255,7 +227,8 @@ class RealmEntry:
         if target := self.sortie(f):
             return target
         if not any(
-            self.hits[k] for k in ("entry", "er_open", "er_home", "er_quick", "er_deep", "er_normal")
+            self.hits[k]
+            for k in ("entry", "er_open", "er_home", "er_quick", "er_deep", "er_lite", "er_normal")
         ) and (
             f.text("家园小队|家园商店|邮件数|快捷删除|舰团贡献|舰团奖池|作战任务|每日历练值|先锋凭证")
             and not f.text("领取奖励|确认|确定|提交|出战|选择刻印")
@@ -303,10 +276,11 @@ class RealmEntry:
             return wait("等待继续挑战按钮，不点直接结算")
         if f.text("直接结算|继续挑战|结束本次挑战|放弃当前进度"):
             return wait("等待核实已有进度，保留当前挑战")
+        battle_selected = bool(self.hits["er_lite"] or self.hits["er_normal"])
         picker = picker_page(f) and bool(
-            self.hits["er_slot"] or self.hits["er_normal"] or f.text("深层序列|往世乐土")
+            self.hits["er_slot"] or battle_selected or f.text("深层序列|往世乐土")
         )
-        party = party_page(f, bool(self.hits["er_normal"]))
+        party = party_page(f, battle_selected)
         deep = deep_page(f, bool(self.hits["er_deep"]))
         if picker or party or deep:
             if self.open_only:
@@ -336,40 +310,22 @@ class RealmEntry:
         return self.menu(f)
 
     def prepare_deep(self, f):
-        if self.hits["er_normal"]:
-            return wait("已选择普通战斗，等待出战准备")
-        if f.text("增益负荷超出|增益负荷已达上限") or f.match("er_buff_limit", (486, 300, 318, 113), 0.91):
+        if self.hits["er_lite"] or self.hits["er_normal"]:
+            mode = "减负" if self.hits["er_lite"] else "普通"
+            return wait(f"已选择{mode}战斗，等待出战准备")
+        if f.text("增益负荷超出"):
             return stop("战前增益负荷超限，未继续操作")
-        value = buff_load(f)
-        empty = (
-            f.text("未选择(?:任何)?增益|尚未选择增益")
-            or (not value and f.text("请选择增益效果"))
-            or f.match("er_no_buff", (460, 181, 202, 206), 0.94)
-        )
-        if self.buff_pending is not None:
-            y, expected = self.buff_pending
-            checked = f.match("er_buff_check", (1140, y - 32, 90, 64), 0.91)
-            if empty or (value is not None and value != expected) or (value is None and not checked):
-                return wait("等待已选择的乐土增益生效，不重复点选")
-        elif empty or value == 0:
-            if not self.c.realm_auto_buff:
-                return stop("本轮增益为空，已关闭自动补选")
-            if value not in (None, 0) or f.match("er_buff_check", (1140, 114, 90, 429), 0.92):
-                return wait("增益勾选状态与负荷不一致，未改变已有设置")
-            rows = buff_rows(f)
-            if not rows:
-                return wait("尚未读清可用的战前增益与负荷")
-            _, cost, y, proof = rows[0]
-            return replace(
-                click(f"补选一项战前增益 · 负荷 {cost}", (1186, y), tag="er_buff", hold=108, settle=0.96),
-                proof=f"{cost}-{proof}",
-            )
-        normal = f.text(BATTLE_LABEL, NORMAL, 0.84)
-        if not normal and not f.text("减负|结算|消耗", NORMAL):
-            normal = f.match("er_normal", NORMAL, 0.93)
-        if normal and not f.match("er_lite", (max(0, normal.xy[0] - 111), normal.xy[1] - 48, 220, 96), 0.95):
-            return click("打开乐土普通战斗准备", normal, tag="er_normal", settle=1.5)
-        return wait("核对普通战斗入口，不点减负战斗")
+        if f.text("增益负荷已达上限") or f.match("er_buff_limit", (486, 300, 318, 113), 0.91):
+            return wait("已到增益上限，等待提示消失后复核勾选")
+        if f.text("^(?:确认|确定|取消|知道了|使用|重试)$", (245, 132, 821, 518), 0.72):
+            return stop("战前增益页出现其他确认框，未开战")
+        result = self.buffs.decide(f, self.c.realm_auto_buff)
+        if isinstance(result, Step):
+            return result
+        action = battle_entry(f)
+        if result and action.op == "click":
+            return replace(action, proof=PAIR, note="增益 15 + 15 已核实 · " + action.note)
+        return action
 
     def prepare_party(self, f):
         expected = normalize(self.c.realm_expected)

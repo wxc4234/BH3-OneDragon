@@ -43,6 +43,9 @@ def signet_panel(f):
 
 
 def reward_panel(f):
+    # The deep selector and reward panel share the clock beside the countdown.
+    if deep_page(f):
+        return None
     return f.match("er_prizes", (386, 30, 395, 151), 0.88) or f.text(
         "乐土周常奖励|深层序列奖励|乐土周奖励|往世乐土奖励", (204, 25, 936, 201), 0.77
     )

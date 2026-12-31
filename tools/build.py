@@ -90,7 +90,8 @@ def private_entry(filename):
         member.is_absolute()
         or ".." in member.parts
         or member.parts[:2] == (NAME, "data")
-        or member.name.casefold() in {"settings.json", "completed.json", "diagnostic.txt", "elysian.onnx"}
+        or member.name.casefold()
+        in {"settings.json", "completed.json", "diagnostic.txt", "elysian.onnx", "realm_buffs.json"}
         or member.suffix.lower() in {".log", ".tmp"}
     )
 

@@ -37,7 +37,7 @@ VERIFIED = {
     "activity",
     "pass",
 }
-PARTIAL = {"practice", "assist"}
+PARTIAL = {"practice", "assist", "realm"}
 STATUSES = {
     "done": ("已核验", "ok"),
     "reserved": ("达标留存", "ok"),
@@ -169,7 +169,7 @@ class Queue(QWidget):
             if code in ACTIVITY_TASKS:
                 desc = "600 即停 · " + desc
             if code == "realm":
-                desc = c.realm_mode + " · 深层序列 · 按策略作战、选刻印和找门。"
+                desc = c.realm_mode + " · 深层序列 · 新开局优先减负战斗。"
             detail = f"{t.section} · {support}\n{desc}"
             if t.cost and code != "commission":
                 detail += "\n" + c.describe_cost(code)

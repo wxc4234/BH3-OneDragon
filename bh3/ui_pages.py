@@ -577,7 +577,7 @@ class RealmPage(Page):
         self.open_stage.setToolTip("自动进入深层序列，停在关卡或已有进度界面，不会开战")
         self.claim = button("只领周奖励", "spark")
         box.addLayout(
-            row(text("深层序列", "h2"), text("待实测", "pill"), None, self.claim, self.open_stage, self.run)
+            row(text("深层序列", "h2"), text("减负优先", "pill"), None, self.claim, self.open_stage, self.run)
         )
         self.enter = combo(REALM_MODES, c.realm_mode)
         self.role = QLineEdit(c.realm_expected)
@@ -604,11 +604,14 @@ class RealmPage(Page):
         use_vita = button("套用孑遗千星", "spark")
         use_vita.setToolTip("填入角色名、战斗循环和刻印、传送门优先级，保留启动方式")
         use_vita.clicked.connect(self.vita_preset)
-        self.auto_buff = checkbox("增益为空时自动补选", c.realm_auto_buff)
+        self.auto_buff = checkbox("自动选择增益 15 + 15", c.realm_auto_buff)
         self.auto_buff.setToolTip(
-            "只在未选择增益时补选一项可辨认的增益，优先星环、雷电或通用增伤。已有选择会保留。"
+            "新开局逐项核实两个 15，保留已选的 15，取消与目标冲突的 5 或 10。确认合计 30 后自动记录。"
         )
+        self.buff_record = text("", "small")
         box.addLayout(row(self.vita, self.auto_buff, None, use_vita, gap=17))
+        self.buff_record.hide()
+        box.addWidget(self.buff_record)
         self.help = text("", "notice", True)
         self.enter.currentIndexChanged.connect(self.sync)
         self.sync()
@@ -660,10 +663,30 @@ class RealmPage(Page):
         self.body.addWidget(gates)
         self.body.addStretch()
 
+    def load_buff_record(self, folder):
+        import json
+
+        self.buff_record.hide()
+        try:
+            data = json.loads((folder / "realm_buffs.json").read_text("utf8"))
+        except (OSError, ValueError):
+            return
+        if (
+            isinstance(data, dict)
+            and data.get("负荷") == [15, 15]
+            and data.get("合计") == 30
+            and data.get("入口") in ("减负战斗", "普通战斗")
+        ):
+            self.buff_record.setText(
+                "上次核实并保存 · 15 + 15 = 30 · " + data["入口"] + " 　每次新开局重新识别"
+            )
+            self.buff_record.show()
+
     def vita_preset(self):
         preset = Config()
         preset.vita_preset()
         self.vita.setChecked(True)
+        self.auto_buff.setChecked(True)
         self.role.setText(preset.realm_expected)
         self.special.setText(preset.realm_exclusive)
         self.signs.setText(preset.realm_signs)
@@ -689,9 +712,9 @@ class RealmPage(Page):
         )
         self.help.setText(
             {
-                REALM_AUTO: "舰桥 → 出击 → 挑战 → 往世乐土 → 深层序列。已有进度就续打，否则自动选择出战角色，沿用当前难度与支援开始普通战斗。",
+                REALM_AUTO: "从舰桥自动进入深层序列，优先续打。新开局优先减负战斗，不可用时选普通战斗，核对出战角色并沿用当前难度与支援。",
                 REALM_RESUME: "自动进入深层序列，只继续已有进度。没有可继续的进度时停止。",
-                REALM_NEW: "自动进入深层序列，选择并核对出战位，沿用当前难度与支援开战。有进度时停止。",
+                REALM_NEW: "自动进入深层序列。优先减负战斗，不可用时选普通战斗。核对出战位，沿用当前难度与支援。已有进度时停止。",
                 REALM_TAKEOVER: "只接管已在进行的深层序列，从当前楼层或刻印选择页继续。",
             }[mode]
             + (

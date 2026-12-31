@@ -6,6 +6,8 @@ from __future__ import annotations
 import time
 
 from .battle import HudReader, Rotation, white_panel
+from .config import save_json
+from .realm_buffs import PAIR
 from .windows import Interrupted, NotReady
 
 
@@ -154,6 +156,13 @@ def realm_loop(runner, mission):
             else:
                 raise Interrupted("未知乐土操作，已停止")
             mission.commit(decision)
+            if decision.tag in ("er_lite", "er_normal") and decision.proof == PAIR:
+                mode = "减负战斗" if decision.tag == "er_lite" else "普通战斗"
+                try:
+                    save_json(r.directory / "realm_buffs.json", {"负荷": [15, 15], "合计": 30, "入口": mode})
+                    r.log("已保存战前增益 · 15 + 15 = 30 · " + mode, "running")
+                except OSError:
+                    r.log("已核实两项 15 增益，本地记录写入失败", "waiting")
             actions += 1
             progress = time.monotonic()
             last = decision.note

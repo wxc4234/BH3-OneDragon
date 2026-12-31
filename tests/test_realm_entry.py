@@ -14,7 +14,7 @@ from bh3.config import REALM_AUTO, REALM_NEW, REALM_RESUME, REALM_TAKEOVER, Conf
 from bh3.flow import Mission
 from bh3.inspect import identify
 from bh3.run import Gate, Interrupted
-from bh3.vision import Frame
+from bh3.vision import Frame, template
 
 
 def repeat(*pages):
@@ -120,22 +120,18 @@ def test_local_ocr_entire_new_run(monkeypatch, tmp_path, frame, bridge_frame):
         [(1121, 286, "追忆之皿"), (1096, 604, "快速出击")],
         [(820, 94, "深层序列"), (805, 332, "浅层序列")],
         [(505, 72, "关卡效果变化"), (575, 631, "知道了")],
-        [
-            (102, 31, "深层序列"),
-            (1057, 54, "增益负荷 0/30"),
-            (536, 241, "请选择增益效果"),
-            (89, 305, "5"),
-            (281, 304, "雷电元素伤害提高"),
-            (811, 549, "减负战斗"),
-            (1067, 549, "开始战斗"),
-        ],
-        [
-            (102, 31, "深层序列"),
-            (1057, 54, "增益负荷 5/30"),
-            (89, 305, "5"),
-            (281, 304, "雷电元素伤害提高"),
-            (811, 549, "减负战斗"),
-            (1067, 549, "开始战斗"),
+        *[
+            [
+                (102, 31, "深层序列"),
+                (1057, 54, f"增益负荷 {value}/30"),
+                (104, 409, "15"),
+                (197, 409, "星环伤害提高"),
+                (104, 470, "15"),
+                (197, 470, "元素穿透提高"),
+                (861, 549, "减负战斗"),
+                (1067, 549, "开始战斗"),
+            ]
+            for value in (0, 15, 30)
         ],
         [
             (97, 141, "出战位"),
@@ -149,6 +145,16 @@ def test_local_ocr_entire_new_run(monkeypatch, tmp_path, frame, bridge_frame):
         [(97, 141, "出战位"), (391, 141, "支援位"), (117, 524, "孑遗千星"), (1064, 646, "开始战斗")],
     ]
     stages = [Frame(screen(v)) for v in views]
+    import cv2
+
+    tick, _ = template("er_buff_check")
+    for i, page in enumerate(stages[4:7]):
+        for j, y in enumerate([425, 486]):
+            if j < i:
+                page.img[y - 15 : y - 15 + tick.shape[0], 1173 : 1173 + tick.shape[1]] = tick
+            else:
+                cv2.rectangle(page.img, (1166, y - 19), (1207, y + 21), (26, 20, 17), -1)
+                cv2.rectangle(page.img, (1166, y - 19), (1207, y + 21), (51, 49, 44), 2)
     assert identify(stages[2]) == "往世乐土 · 序列选择"
     assert identify(stages[3]) == "往世乐土 · 关卡效果"
     assert identify(stages[4]) == "往世乐土 · 深层序列"
@@ -163,12 +169,13 @@ def test_local_ocr_entire_new_run(monkeypatch, tmp_path, frame, bridge_frame):
     assert "第 1 层" in r.run_mission()
     assert r.controls.keys[0] == ("F", True) and ("W", True) in r.controls.keys
     targets = r.controls.clicks
-    assert len(targets) == 10
+    assert len(targets) == 11
     assert 811 < targets[2][0] < 960 and 88 < targets[2][1] < 144
-    assert targets[4][0] == 1186 and 303 <= targets[4][1] <= 339
-    assert 1050 < targets[5][0] < 1210
-    assert 65 < targets[6][0] < 226 and 306 < targets[6][1] < 450
-    assert 107 < targets[7][0] < 210 and targets[7][1] < 163
+    assert targets[4][0] == 1186 and 417 <= targets[4][1] <= 436
+    assert targets[5][0] == 1186 and 478 <= targets[5][1] <= 495
+    assert 850 < targets[6][0] < 1000
+    assert 65 < targets[7][0] < 226 and 306 < targets[7][1] < 450
+    assert 107 < targets[8][0] < 210 and targets[8][1] < 163
     assert all(x > 1030 and y > 620 for x, y in targets[-2:])
     assert not r.controls.down
 
@@ -188,29 +195,29 @@ def test_shallow_not_supported_even_if_other_buttons_match(frame, code):
     assert m.decide(both).point == (967, 126)
 
 
-def test_buff_selection_requires_empty_verified_state(frame):
+def test_buff_selection_requires_both_15s_and_state_confirmation(frame):
     m = Mission("realm", Config())
     rows = [
         ("5", 89, 179),
         ("全伤害提高", 308, 178),
         ("10", 90, 259),
         ("雷电元素伤害提高", 330, 260),
-        ("0", 89, 377),
-        ("替换首领", 294, 369),
+        ("0", 89, 337),
+        ("替换首领", 294, 337),
     ]
+    missing = deep(frame, ("0/30", 1115, 74), *rows)
+    assert m.decide(missing).op == "wait"
+    rows.extend([("15", 122, 425), ("15", 122, 486)])
     fresh = deep(frame, ("0/30", 1115, 74), *rows)
     d = m.decide(fresh)
-    assert d.tag == "er_buff" and d.point == (1186, 259)
+    assert d.tag == "er_buff" and d.point == (1186, 425)
     gate = Gate()
     assert not gate.consider(d)
-    changed = deep(frame, ("0/30", 1109, 72), ("10", 89, 259), ("元素穿透", 260, 255))
-    assert not gate.consider(m.decide(changed))
+    assert not gate.consider(m.decide(missing))
     m.commit(d)
     assert m.decide(fresh).op == "wait"
     assert m.decide(deep(frame, ("5/30", 1056, 92), *rows)).op == "wait"
-    done = deep(frame, ("10/30", 1095, 74), *rows)
-    assert m.decide(done).tag == "er_normal"
-    assert Mission("realm", Config()).decide(done).tag == "er_normal"
+    assert m.decide(deep(frame, ("30/30", 1056, 92), *rows)).op == "wait"
     assert Mission("realm", Config(realm_auto_buff=False)).decide(fresh).op == "stop"
     assert Mission("realm", Config()).decide(deep(frame, ("0/30", 1095, 74))).op == "wait"
     assert Mission("realm", Config()).decide(deep(frame, ("增益负荷超出", 615, 354))).op == "stop"
@@ -219,7 +226,7 @@ def test_buff_selection_requires_empty_verified_state(frame):
 def test_role_target_not_in_support_or_wrong_card(frame):
     m = Mission("realm", Config())
     d = m.decide(deep(frame))
-    assert d.tag == "er_normal"
+    assert d.tag == "er_lite"
     m.commit(d)
     wrong = party(frame, "其他角色", ("孑遗千星", 504, 517))
     d = m.decide(wrong)
@@ -312,8 +319,8 @@ def test_lobby_store_link_does_not_block_quick_start(frame):
 
 def test_only_effect_text_never_counts_as_a_role(frame):
     m = Mission("realm", Config())
-    f = deep(frame, ("支援角色的伤害提高", 481, 305), ("能量消耗降低", 413, 235), ("5/30", 1095, 74))
-    assert m.decide(f).tag == "er_normal"
+    f = deep(frame, ("支援角色的伤害提高", 481, 305), ("能量消耗降低", 413, 235))
+    assert m.decide(f).tag == "er_lite"
 
 
 # Same layout as the 2560 × 1440 PC client, expressed in canonical screen coordinates.

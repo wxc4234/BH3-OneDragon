@@ -130,12 +130,16 @@ def plan_details(c, plan):
                         if c.realm_mode == REALM_AUTO
                         else "遇到已有进度即停。"
                     )
-                    buffs = "增益为空时自动补选一项。" if c.realm_auto_buff else "增益为空时停止。"
+                    buffs = (
+                        "自动选择并保存 15 + 15 增益，取消冲突的 5 或 10。"
+                        if c.realm_auto_buff
+                        else "保留手动增益。"
+                    )
                     costs.append(
                         saved
                         + "新开局会自动选择并核对出战角色，沿用当前难度和支援。"
                         + buffs
-                        + "普通战斗会改变正式挑战进度。"
+                        + "优先减负战斗，不可用时使用普通战斗。开战会改变正式挑战进度。"
                     )
             if code == "assist":
                 extra = "已进场角色"
@@ -314,6 +318,8 @@ class Window(QMainWindow):
         self.guild = Guild(c)
         self.combat = Combat(c)
         self.realm = RealmPage(c)
+        if not preview:
+            self.realm.load_buff_record(self.folder)
         self.adventure = AdventurePage(c)
         self.adventure.run.clicked.connect(lambda: self.start_one("adventure"))
         self.adventure.check.clicked.connect(lambda: self.start_one("daily"))
@@ -548,6 +554,8 @@ class Window(QMainWindow):
             except (ValueError, OSError) as exc:
                 worker.problem = str(exc)
             self.queue.set_busy(False)
+            if "realm" in worker.plan:
+                self.realm.load_buff_record(self.folder)
             self.history.list_files()
             if worker.success:
                 self.flag.setText("已打开乐土" if opened else "本轮完成")

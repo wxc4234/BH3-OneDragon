@@ -4,6 +4,7 @@
 import json
 from hashlib import sha256
 
+import cv2
 import numpy as np
 
 from .config import ACTIVITY_GOAL, TASKS, Config
@@ -105,6 +106,25 @@ def check():
             or Mission("realm_open", config).decide(page).op != "done"
         ):
             raise RuntimeError("深层序列入口保护失效")
+    setup = Mission("realm", config)
+    tick, _ = template("er_buff_check")
+    for selected, expected, pos in (
+        (0, "er_buff", (1186, 425)),
+        (1, "er_buff", (1186, 486)),
+        (2, "er_lite", (931, 567)),
+    ):
+        view = dark.img.copy()
+        words = [*deep.words, Hit("减负战斗", (868, 546, 126, 43))]
+        for i, y in enumerate((425, 486)):
+            words.append(Hit("15", (108, y - 15, 33, 30)))
+            if i < selected:
+                view[y - 15 : y - 15 + tick.shape[0], 1173 : 1173 + tick.shape[1]] = tick
+            else:
+                cv2.rectangle(view, (1166, y - 19), (1207, y + 21), (51, 49, 44), 2)
+        action = setup.decide(Frame(view, words))
+        if action.tag != expected or action.point != pos:
+            raise RuntimeError("两项 15 负荷增益或减负战斗自检失败")
+        setup.commit(action)
     if Mission("realm", config).decide(shallow).op != "stop":
         raise RuntimeError("浅层入口保护失效")
     extra = "可选传送门模型未安装"
@@ -112,4 +132,4 @@ def check():
         if detect(dark):
             raise RuntimeError("空白画面出现传送门误识别")
         extra = "乐土传送门模型校验与推理通过"
-    return f"离线自检通过 · {len(files)} 张模板 · 中文 OCR · {len(TASKS)} 项任务 · 登录与扫码保护通过 · 600 即停与单笔委托通过 · 出击菜单与深层序列入口通过 · 空白帧无点击 · 购买保护通过 · {extra}"
+    return f"离线自检通过 · {len(files)} 张模板 · 中文 OCR · {len(TASKS)} 项任务 · 登录与扫码保护通过 · 600 即停与单笔委托通过 · 深层序列入口、15 + 15 和减负战斗通过 · 空白帧无点击 · 购买保护通过 · {extra}"

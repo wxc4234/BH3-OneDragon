@@ -268,6 +268,23 @@ def diagnose(f: Frame) -> Diagnosis:
                     details.append("教学结束指引已出现")
                 elif hint := teaching_hint(f):
                     details.append("教学提示为" + hint)
+        if page == "往世乐土 · 深层序列":
+            from .realm_buffs import buff_rows
+            from .realm_entry import battle_entry
+
+            rows = buff_rows(f)
+            pair = [r for r in rows if r.cost == 15]
+            if len(pair) == 2 and all(r.selected is not None for r in rows):
+                chosen = sum(r.cost for r in rows if r.selected)
+                count = sum(r.selected for r in pair)
+                details.append(f"15 负荷增益已选 {count}/2 · 可见负荷 {chosen}/30")
+            else:
+                details.append("两项 15 负荷增益或勾选状态尚未读清")
+            action = battle_entry(f)
+            if action.tag == "er_lite":
+                details.append("减负战斗可用")
+            elif action.tag == "er_normal":
+                details.append("仅识别到可用的普通战斗")
         if page == "作战任务":
             from .activity import read_activity, task_bar
             from .config import ACTIVITY_GOAL
