@@ -314,3 +314,131 @@ def test_only_effect_text_never_counts_as_a_role(frame):
     m = Mission("realm", Config())
     f = deep(frame, ("支援角色的伤害提高", 481, 305), ("能量消耗降低", 413, 235), ("5/30", 1095, 74))
     assert m.decide(f).tag == "er_normal"
+
+
+# Same layout as the 2560 × 1440 PC client, expressed in canonical screen coordinates.
+# Generate our own labels and balances. No user screenshot is required.
+def challenge_menu(frame, *more, ticket="挑战书:10/10"):
+    return frame(
+        ("出击", 552, 104),
+        ("挑战", 728, 104),
+        ("活动", 903, 104),
+        ("记忆战场", 103, 638),
+        ("往世乐土", 503, 638),
+        ("挑战次数:2/5", 760, 636),
+        ("万象虚境", 900, 636),
+        (ticket, 1161, 636),
+        *more,
+    )
+
+
+@pytest.mark.parametrize("code", ["realm", "realm_open", "realm_reward"])
+@pytest.mark.parametrize("start_at_bridge", [False, True])
+def test_mirage_balance_next_to_realm_does_not_stop_navigation(frame, bridge_frame, code, start_at_bridge):
+    mission = Mission(code, Config())
+    if start_at_bridge:
+        enter = mission.decide(bridge_frame)
+        assert enter.tag == "entry"
+        mission.commit(enter)
+    menu = challenge_menu(frame)
+    d = mission.decide(menu)
+    assert d.op == "click" and d.tag == "er_open" and d.point == (503, 638)
+    mission.commit(d)
+    assert mission.decide(menu).op == "wait"
+
+
+def test_split_counter_needs_close_number_on_same_row(frame):
+    mission = Mission("realm", Config())
+    for x, y, expected in [(1205, 638, "er_open"), (1205, 589, ""), (1034, 638, "")]:
+        page = challenge_menu(frame, ("0/6", x, y), ticket="挑战书")
+        decision = mission.decide(page)
+        assert decision.tag == expected
+        if not expected:
+            assert decision.op == "stop"
+    tab = frame(("出击", 552, 104), ("挑战", 728, 104), ("挑战书:0/6", 1161, 636))
+    assert mission.decide(tab).tag == "er_tab"
+
+
+@pytest.mark.parametrize("code", ["realm", "realm_open", "realm_reward"])
+def test_counter_never_hides_an_overlay_or_authorizes_other_actions(frame, code):
+    from bh3.vision import Hit
+
+    mission = Mission(code, Config())
+    for text in (
+        "是否消耗挑战书",
+        "使用挑战书",
+        "确认购买",
+        "放弃挑战",
+        "需要消耗",
+        "挑战书不足",
+        "确认重置",
+        "确定",
+        "取消",
+        "直接结算",
+        "确认",
+        "替换进度",
+        "扣除",
+        "使用道具",
+    ):
+        page = challenge_menu(frame)
+        page.words.append(Hit(text, (536, 283, 174, 35), 0.79))
+        d = mission.decide(page)
+        assert d.op == "stop" and d.point is None, (text, d)
+    for ticket in [
+        "使用挑战书1/6",
+        "挑战书",
+        "挑战书不足",
+        "覆盖挑战书1/6",
+        "挑战书1/6支付",
+        "购买挑战书1/6",
+    ]:
+        assert mission.decide(challenge_menu(frame, ticket=ticket)).op == "stop"
+    ticket = ("挑战书:1/6", 1161, 636)
+    for page in [
+        frame(("挑战", 728, 104), ("往世乐土", 503, 638), ("活动", 903, 104), ("挑战书:2/6", 632, 293)),
+        frame(("往世乐土", 503, 638), ticket),
+        deep(frame, ticket),
+        old_run(frame, ticket),
+        party(frame, "孑遗千星", ("深层序列", 495, 68), ticket),
+    ]:
+        assert mission.decide(page).op == "stop"
+
+
+def test_counter_diagnostic_never_copies_ocr_text(frame):
+    page = challenge_menu(frame, ("私有信息挑战书", 636, 355))
+    decision = Mission("realm", Config()).decide(page)
+    assert decision.op == "stop" and "挑战书" in decision.note and "私有信息" not in decision.note
+    assert "636, 355" in decision.note and "OCR" in decision.note
+
+
+def test_ocr_sortie_counter_and_modal_at_double_resolution(monkeypatch, tmp_path, frame, bridge_frame):
+    import cv2
+
+    labels = [
+        (525, 84, "出击"),
+        (698, 84, "挑战"),
+        (874, 84, "活动"),
+        (52, 613, "记忆战场"),
+        (451, 613, "往世乐土"),
+        (850, 613, "万象虚境"),
+        (1090, 613, "挑战书:10/10"),
+    ]
+    menu = Frame(cv2.resize(screen(labels), (2560, 1440)))
+    assert menu.text("挑战书") and identify(menu) == "出击菜单"
+    route_frames = route(frame, bridge_frame)
+    pages = [bridge_frame, menu, *route_frames[3:], deep(frame)]
+    runner = replay(monkeypatch, tmp_path, "realm_open", Config(), repeat(*pages))
+    assert "已打开" in runner.run_mission()
+    assert len(runner.controls.clicks) == 3
+    x, y = runner.controls.clicks[1]
+    assert 445 < x < 560 and 609 < y < 661
+    assert runner.controls.keys == [("F", True)] and not runner.controls.down
+    modal = Frame(
+        cv2.resize(screen([*labels, (507, 291, "是否使用挑战书"), (609, 501, "确定")]), (2560, 1440))
+    )
+    assert modal.text("是否使用挑战书")
+    # Even after one good frame the next frame may show a modal. Do not send any input.
+    runner = replay(monkeypatch, tmp_path, "realm", Config(), [menu, modal])
+    with pytest.raises(Interrupted):
+        runner.run_mission()
+    assert not runner.controls.clicks and not runner.controls.keys

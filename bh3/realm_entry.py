@@ -20,11 +20,76 @@ SLOT = (22, 66, 275, 154)
 PICKER = (
     r"选择出战(?:角色|女武神|装甲)|选择女武神|女武神选择|选择装甲|装甲选择|角色选择|选择角色|更换出战角色"
 )
-RISK = r"是否|确认放弃|直接结算确认|确认(?:直接)?结算|放弃挑战|重置|清除进度|替换进度|覆盖|确认退出|购买|支付|需要消耗|消耗体力|挑战书|消耗.{0,6}水晶|解锁确认|使用道具|确认更换装备"
+RISK_ACTION = (
+    r"是否|确认放弃|直接结算确认|确认(?:直接)?结算|放弃挑战|重置|清除进度|替换进度|覆盖|确认退出|"
+    r"购买|支付|需要消耗|消耗体力|消耗.{0,6}水晶|解锁确认|使用道具|确认更换装备"
+)
+RISK = RISK_ACTION + r"|挑战书"
+# The other challenge cards remain visible when navigating to the Realm. Their ticket
+# balance is not a payment request. Only the two sortie navigation actions may ignore it.
+CHALLENGE_TAB = (510, 15, 442, 199)
+TICKET_AREA = (938, 566, 342, 130)
+MENU_PROMPT = (
+    r"确认|确定|取消|消耗|扣除|使用挑战书|使用虚境挑战书|不足|购买|支付|放弃|重置|直接结算|继续挑战|"
+    r"当前挑战进度|开始战斗|选择刻印|前往兑换|^提示$|^返回游戏$"
+)
 ROLE_GUARD = r"未解锁|尚未拥有|无法出战|无法使用|不可出战|尚未获得|解锁角色|体验卡|试用卡"
 BUFF_ROWS = (47, 125, 128, 409)
 # A cropped 开始 is also used in other menus. It is only meaningful with a verified deep screen.
 BATTLE_LABEL = r"^(?:普通战斗|开始战斗|普通出击)$"
+
+
+def ticket_counter(f, hit):
+    """Require the neighboring mode's counter, its position and the PC sortie tabs."""
+    if not hit.inside(TICKET_AREA) or "挑战书" not in hit.label:
+        return False
+    if not f.text("^挑战$", CHALLENGE_TAB, 0.78) or not (
+        f.text("^(出击|活动)$", (375, 35, 660, 148), 0.78)
+        or f.text("^(万象虚境|记忆战场)$", (0, 554, 1050, 146), 0.78)
+    ):
+        return False
+    if re.search(RISK_ACTION, hit.label) or re.search(
+        "使用|花费|需要|兑换|补充|扣减|消耗|付费|不足|确认", hit.label
+    ):
+        return False
+    if re.search(r"\d+/\d+", hit.label):
+        return True
+    # The detector can split the balance into a second box on the same baseline.
+    x, _, width, _ = hit.rect
+    return any(
+        w.score >= 0.72
+        and w.inside(TICKET_AREA)
+        and abs(w.xy[1] - hit.xy[1]) <= 14
+        and -12 <= w.rect[0] - (x + width) <= 48
+        and re.fullmatch(r"[:(]?\d+/\d+\)?", w.label)
+        for w in f.words
+    )
+
+
+def entry_stop(hit):
+    # Log a known category and normalized location only. Never copy arbitrary OCR text.
+    reason = next(
+        (
+            s
+            for s in (
+                "购买",
+                "支付",
+                "消耗",
+                "放弃",
+                "重置",
+                "覆盖",
+                "结算",
+                "退出",
+                "挑战书",
+                "取消",
+                "确定",
+            )
+            if s in hit.label
+        ),
+        "额外确认",
+    )
+    x, y = hit.xy
+    return stop(f"乐土入口检测到「{reason}」提示（{x}, {y} · OCR {hit.score:.0%}），保留当前位置")
 
 
 def hub(f):
@@ -187,14 +252,8 @@ class RealmEntry:
                 return wait("等待出击菜单，不重复点击")
             if a := bridge_buttons(f)["出击"]:
                 return click("舰桥 → 出击", a, tag="entry", settle=1.15)
-        if not self.hits["er_open"] and (
-            f.text("^挑战$|^出击$|^活动$|^主线$", (307, 12, 778, 198)) or self.hits["entry"]
-        ):
-            a = f.text("^往世乐土$", (4, 89, 1272, 599), 0.8) or f.match("er_entry", (0, 85, 1280, 621), 0.85)
-            if a:
-                return click("进入往世乐土", a, tag="er_open", settle=2.05)
-            if not self.hits["er_tab"] and (tab := f.text("^挑战$", (510, 15, 442, 199), 0.78)):
-                return click("选择挑战页签", tab, tag="er_tab", settle=1.15)
+        if target := self.sortie(f):
+            return target
         if not any(
             self.hits[k] for k in ("entry", "er_open", "er_home", "er_quick", "er_deep", "er_normal")
         ) and (
@@ -205,9 +264,29 @@ class RealmEntry:
             return click("返回舰桥，准备进入往世乐土", home, tag="er_home", settle=1.35)
         return wait("等待往世乐土入口或对应关内画面")
 
+    def sortie(self, f):
+        if self.hits["er_open"] or not (
+            f.text("^挑战$|^出击$|^活动$|^主线$", (307, 12, 778, 198)) or self.hits["entry"]
+        ):
+            return None
+        a = f.text("^往世乐土$", (4, 89, 1272, 599), 0.8) or f.match("er_entry", (0, 85, 1280, 621), 0.85)
+        tab = not self.hits["er_tab"] and f.text("^挑战$", CHALLENGE_TAB, 0.78)
+        if a or tab:
+            if modal := f.text(MENU_PROMPT, confidence=0.62):
+                return entry_stop(modal)
+            if a:
+                return click("进入往世乐土", a, tag="er_open", settle=2.05)
+            return click("选择挑战页签", tab, tag="er_tab", settle=1.15)
+        return None
+
     def navigate(self, f):
         if f.text(RISK, confidence=0.62):
-            return stop("出现消耗、确认或进度变更提示，保留当前位置")
+            # Inspect every match. A high-confidence balance must never hide a second dialog.
+            for hit in f.words:
+                if hit.score >= 0.62 and re.search(RISK, hit.label) and not ticket_counter(f, hit):
+                    return entry_stop(hit)
+            # Never fall through to progress, buffs, party selection or combat on this exception.
+            return self.sortie(f) or wait("等待出击菜单切换，不重复点击")
         if notice := close_entrance_notice(f):
             return notice
         if self.collect:

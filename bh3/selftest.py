@@ -72,6 +72,21 @@ def check():
             adventure.commit(adventure.decide(screen))
         if adventure.decide(screen).tag != expected:
             raise RuntimeError("冒险委托单项减负保护失效")
+    menu = [
+        Hit("出击", (525, 88, 55, 33)),
+        Hit("挑战", (698, 86, 60, 36)),
+        Hit("往世乐土", (451, 619, 104, 39)),
+        Hit("万象虚境", (850, 619, 100, 35)),
+        Hit("挑战书:10/10", (1098, 622, 126, 29)),
+    ]
+    for code in ("realm", "realm_open", "realm_reward"):
+        mission = Mission(code, config)
+        target = mission.decide(Frame(dark.img, words=menu))
+        if target.tag != "er_open" or target.point != (503, 638):
+            raise RuntimeError("出击菜单挑战书计数干扰了乐土入口")
+        modal = Frame(dark.img, words=[*menu, Hit("使用挑战书", (530, 320, 115, 35), 0.86)])
+        if mission.decide(modal).op != "stop":
+            raise RuntimeError("未拦截乐土入口上方的挑战书提示")
     deep = Frame(dark.img, words=[Hit("深层序列", (80, 36, 150, 30)), Hit("普通战斗", (1090, 538, 100, 36))])
     saved = Frame(
         dark.img,
@@ -97,4 +112,4 @@ def check():
         if detect(dark):
             raise RuntimeError("空白画面出现传送门误识别")
         extra = "乐土传送门模型校验与推理通过"
-    return f"离线自检通过 · {len(files)} 张模板 · 中文 OCR · {len(TASKS)} 项任务 · 登录与扫码保护通过 · 600 即停与单笔委托通过 · 深层序列入口通过 · 空白帧无点击 · 购买保护通过 · {extra}"
+    return f"离线自检通过 · {len(files)} 张模板 · 中文 OCR · {len(TASKS)} 项任务 · 登录与扫码保护通过 · 600 即停与单笔委托通过 · 出击菜单与深层序列入口通过 · 空白帧无点击 · 购买保护通过 · {extra}"
