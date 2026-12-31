@@ -48,7 +48,7 @@ STATUSES = {
     "stopped": ("已停止", "warn"),
     "waiting": ("识别中", "accent"),
     "running": ("进行中", "accent"),
-    "login": ("待扫码", "warn"),
+    "login": ("待登录", "warn"),
 }
 
 
@@ -160,7 +160,7 @@ class Queue(QWidget):
     def load_hints(self, c):
         tip = "确认任务后自动连接或启动崩坏3。" if c.launch else "自动启动已关闭，请先打开崩坏3。"
         self.tail.setPlaceholderText(
-            f"队列尚未启动。\n\n{tip}如遇登录页请扫码。运行时保持游戏在前台且无遮挡。"
+            f"队列尚未启动。\n\n{tip}已有登录状态时自动进入，需要你登录时会暂停。\n\nF7 切换游戏内悬浮球。请保持游戏在前台且无遮挡。"
         )
         for code, item in self.items.items():
             t = TASKS[code]
@@ -294,6 +294,8 @@ class Queue(QWidget):
 
     def event_line(self, code, state, message):
         self.tail.appendPlainText(message)
+        if not code and state == "login":
+            self.note.setText("等待你扫码登录" if "扫码" in message else "等待你完成登录")
         if code and state in STATUSES:
             self.states[code] = state
             self.note.setText(f"{TASKS[code].title} · {STATUSES[state][0]}")

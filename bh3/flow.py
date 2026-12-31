@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 
 from .activity import daily_step, final_chest, task_bar
 from .config import ACTIVITY_GOAL, LESSONS, MIRAGE_TYPES, TEAM_POINTS, TEAM_RECTS, Config
-from .inspect import TITLE_TEXT, abyss_notice, blocked, bridge, bridge_buttons, login_state, monthly
+from .inspect import abyss_notice, blocked, bridge, bridge_buttons, login_view, monthly
 from .vision import Frame, Hit, Point, normalize
 
 
@@ -161,22 +161,36 @@ class Mission:
 
     def decide(self, f: Frame) -> Step:
         c = self.code
-        auth = login_state(f)
-        if auth == "等待扫码":
-            return Step("login", "等待小米渠道授权，请在游戏里本人扫码并确认")
+        auth = login_view(f)
+        if (
+            auth.state
+            and c != "login"
+            and (
+                self.hits.keys() - {"session", "enter"}
+                or (self.realm is not None and f.text("选择刻印|深层序列|请选择下一层|支援角色"))
+            )
+        ):
+            return Step("stop", "任务中途返回了登录页，请完成登录并核对进度后重新开始", tag="relogin")
+        if auth.state == "等待扫码":
+            return Step("login", "需要本人在小米渠道扫码，已暂停操作，登录后自动继续", tag="qr")
+        if auth.state == "等待登录":
+            return Step("login", "请在游戏中完成登录或验证，完成后自动继续", tag="manual")
         if msg := danger(f, c):
             return stop(f"{msg}，请手动处理")
-        if auth:
-            if (
-                auth == "登录后入口"
-                and c == "login"
-                and (enter := f.text(TITLE_TEXT, (250, 310, 815, 370)))
-                and not self.hits["enter"]
-            ):
-                return click("已登录，进入舰桥", enter, tag="enter", settle=2)
-            if auth == "登录后入口" and self.hits["enter"]:
-                return wait("正在进入舰桥")
-            return Step("login", "等待小米渠道授权，请在游戏里本人扫码并确认")
+        if (auth.state or c == "login") and (
+            f.text("正在登录|登录中|正在连接服务器|正在验证账号")
+            or (not auth.button and f.text("^登录成功$"))
+        ):
+            return wait("等待游戏确认登录状态")
+        if auth.button:
+            if self.hits[auth.tag]:
+                return Step("wait", "等待登录结果，未重复点击", tag="auth_pending")
+            if auth.tag == "session" and self.hits["enter"]:
+                return Step("login", "请在游戏内确认当前登录状态", tag="manual")
+            note = "使用游戏保留的登录记录" if auth.tag == "session" else "已登录，进入舰桥"
+            return click(note, auth.button, tag=auth.tag, settle=2)
+        if auth.state:
+            return Step("login", "尚未确认当前账号，请在游戏内完成登录", tag=auth.tag)
         if f.text("加载中|正在加载|着色器编译|正在连接服务器", (250, 300, 1030, 420)):
             return wait("游戏正在加载")
         if self.entry_only:

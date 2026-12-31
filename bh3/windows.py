@@ -88,6 +88,7 @@ is_window = api(u, "IsWindow", BOOL, PTR)
 visible = api(u, "IsWindowVisible", BOOL, PTR)
 minimized = api(u, "IsIconic", BOOL, PTR)
 foreground = api(u, "GetForegroundWindow", PTR)
+set_window_pos = api(u, "SetWindowPos", BOOL, PTR, PTR, INT, INT, INT, INT, UINT)
 set_foreground = api(u, "SetForegroundWindow", BOOL, PTR)
 show_async = api(u, "ShowWindowAsync", BOOL, PTR, INT)
 get_class = api(u, "GetClassNameW", INT, PTR, w.LPWSTR, INT)
@@ -115,6 +116,12 @@ map_key = api(u, "MapVirtualKeyW", UINT, UINT, UINT)
 send_input = api(u, "SendInput", UINT, UINT, P(Input), INT)
 set_cursor = api(u, "SetCursorPos", BOOL, INT, INT)
 get_cursor = api(u, "GetCursorPos", BOOL, P(POINT))
+
+
+def position_overlay(hwnd, bounds):
+    """Place our click-through tool window in physical client coordinates, without activation."""
+    # HWND_TOPMOST, SWP_NOACTIVATE. Never move or activate the game here.
+    return bool(set_window_pos(hwnd, -1, *bounds, 0x0010))
 
 
 class Interrupted(RuntimeError):

@@ -35,6 +35,8 @@ class Switches:
         self.stop = threading.Event()
         self.pause = threading.Event()
         self.finished = threading.Event()
+        self.hud_cycles = 0
+        self.login_until = 0.0
 
     def toggle(self):
         if self.pause.is_set():
@@ -43,11 +45,15 @@ class Switches:
             self.pause.set()
 
     def monitor(self):
-        f8 = key_down(0x77)
+        f7, f8 = key_down(0x76), key_down(0x77)
         while not self.finished.wait(0.025):
             if key_down(0x78):
                 self.stop.set()
                 return
+            overlay = key_down(0x76)
+            if overlay and not f7:
+                self.hud_cycles += 1
+            f7 = overlay
             down = key_down(0x77)
             if down and not f8:
                 self.toggle()
@@ -100,6 +106,9 @@ class Runner:
         self.code = ""
         self.window = None
         self.cold_start = False
+        self.bound = self.scanned = None
+        self.last_scan = -1.0
+        self.first_frame = None
         self.camera = None
         self.controls = None
         self.records = {}
@@ -121,6 +130,49 @@ class Runner:
         with self.log_path.open("a", encoding="utf8") as stream:
             print(line, file=stream, flush=True)
         self.event(self.code, state, line)
+
+    def publish_scan(self, frame, decision=None, *, private=False):
+        if self.scanned is None:
+            return
+        now = time.monotonic()
+        if decision is None and now - self.last_scan < 0.12:
+            return
+        self.last_scan = now
+        target = decision.point if decision and decision.op == "click" else None
+        if decision:
+            private = private or decision.op == "login" or decision.tag in {"session", "enter"}
+        activity = decision.points if decision and decision.points is not None else self.activity
+        self.scanned(frame.scan(private=private, target=target, activity=activity))
+
+    def read_frame(self):
+        if self.first_frame is not None:
+            frame, captured = self.first_frame
+            self.first_frame = None
+            if time.monotonic() - captured < 1.25:
+                self.window.check(self.camera.bounds, grid=True)
+                return frame
+        return Frame(self.camera.read())
+
+    def enter_if_needed(self, first):
+        """Check a running client as well as a newly started one, independent of daily completion."""
+        if first == "login":
+            return
+        if not self.cold_start:
+            try:
+                captured = time.monotonic()
+                frame = Frame(self.camera.read())
+                self.first_frame = (frame, captured)
+                if not login_state(frame) and not frame.text("正在加载|着色器编译|正在连接服务器"):
+                    return
+            except NotReady as exc:
+                if "全黑" not in str(exc):
+                    raise
+        self.log("正在核对登录状态，进入舰桥后继续本轮任务", "waiting")
+        entry = Mission("login", self.conf)
+        entry.entry_only = True
+        self.drive(entry)
+        self.controls.release()
+        self.log("已进入舰桥，继续任务", "running")
 
     def delay(self, seconds):
         until = time.monotonic() + seconds
@@ -162,7 +214,7 @@ class Runner:
                         else:
                             self.switches.check()
                             client = start_game(self.conf.game_exe)
-                            missing = "已启动 BH3.exe，等待游戏窗口。若出现小米登录页，请扫码"
+                            missing = "已启动 BH3.exe，等待游戏窗口并核对登录状态"
                     else:
                         missing = "自动启动已关闭，请手动打开崩坏3，或在「游戏设置」中开启自动启动"
                 elif client is not None and time.monotonic() - started >= 8:
@@ -243,16 +295,20 @@ class Runner:
                     gate.previous = None
                     continue
                 raise
+            if login_state(frame):
+                self.publish_scan(frame, private=True)
+                self.log("战斗中登录状态变化，请在游戏内重新登录", "login")
+                raise Interrupted("登录状态变化，请核对教学进度")
             if blocked(frame) or frame.text(
                 "放弃战斗|继续战斗|是否复活|挑战失败|消耗体力|战斗失败|购买|挑战书|确认退出"
             ):
                 raise Interrupted("出现退出、失败或费用提示，未继续")
-            if not frame.match("pause", (0, 0, 159, 119), 0.79):
+            paused_icon = frame.match("pause", (0, 0, 159, 119), 0.79)
+            self.publish_scan(frame)
+            if not paused_icon:
                 settled = settled + 1 if classroom_result(frame) else 0
                 if settled >= 2:
                     return f"教学已结算 · {moves} 个战斗动作，{steps} 次蓝圈定位移动"
-                if login_state(frame) == "等待扫码":
-                    raise Interrupted("需要重新登录")
                 previous = None
                 gate.previous = None
                 self.delay(0.35)
@@ -395,9 +451,13 @@ class Runner:
                 result = ""
                 confirmed = 0
                 last_live = now
+                if rotation.confirmed == 0 and login_state(frame):
+                    rotation.interrupt(self.controls)
+                    self.publish_scan(frame, private=True)
+                    self.log("战斗中登录状态变化，请在游戏内重新登录", "login")
+                    raise Interrupted("登录状态变化，已停止战斗，请核对进度")
                 if rotation.confirmed == 0 and (
-                    login_state(frame)
-                    or blocked(frame)
+                    blocked(frame)
                     or frame.text("继续战斗|放弃战斗|战斗失败|选择刻印|战斗结算|最高连击数|^挑战成功$")
                 ):
                     raise Interrupted("战斗界面上有弹窗或已经结算")
@@ -407,6 +467,7 @@ class Runner:
                         prev_hint = hint
                         self.log("跟随教学提示 · " + hint)
                     hud = replace(hud, hint=hint)
+                self.publish_scan(frame)
                 beat = rotation.tick(hud, time.monotonic(), self.controls, self.conf.keys)
                 if beat and beat.key and rotation.moves == 1:
                     self.log("战斗画面已连续确认，开始操作")
@@ -421,8 +482,12 @@ class Runner:
             rotation.interrupt(self.controls)
             if now >= check_after:
                 check_after = now + 0.55
-                if blocked(frame) or login_state(frame):
-                    raise Interrupted("遇到确认或登录画面，已停止战斗")
+                if login_state(frame):
+                    self.publish_scan(frame, private=True)
+                    self.log("战斗中登录状态变化，请在游戏内重新登录", "login")
+                    raise Interrupted("登录状态变化，已停止战斗，请核对进度")
+                if blocked(frame):
+                    raise Interrupted("遇到确认画面，已停止战斗")
                 if frame.text(
                     "战斗失败|挑战失败|无法复活|是否复活|选择刻印|放弃战斗|继续战斗|是否退出|重新开始"
                 ):
@@ -437,6 +502,7 @@ class Runner:
                         return f"{result}，共执行 {rotation.moves} 个动作"
                 else:
                     confirmed = 0
+            self.publish_scan(frame)
             if now - last_live > (13 if rotation.moves else 62):
                 raise Interrupted("未见可操作的战斗 HUD 或明确结算，未判作胜利")
             self.delay(0.065)
@@ -552,9 +618,12 @@ class Runner:
         gate = Gate(80 if mission.code == "commission" else 45)
         start = last_progress = time.monotonic()
         auth_start = None
+        auth_reported = False
+        auth_frames = 0
+        auth_kind = ""
         wait_info = ""
         obscured = 0.0
-        starting_game = self.cold_start and mission.code == "login"
+        starting_game = mission.code == "login"
         idle_limit = 120 if starting_game else self.conf.wait_seconds
         black_limit = 120 if starting_game else 10
         while True:
@@ -566,10 +635,20 @@ class Runner:
                 if auth_start is None and (now - start > 300 or now - last_progress > idle_limit):
                     raise Interrupted("画面超时，最后状态为" + (wait_info or "等待验证"))
                 try:
-                    f = Frame(self.camera.read())
+                    f = self.read_frame()
                     obscured = 0.0
                 except NotReady as exc:
                     gate.previous = None
+                    auth_frames = 0
+                    if (auth_start is not None or starting_game) and any(
+                        hint in str(exc) for hint in ("不在前台", "最小化", "遮挡", "全黑")
+                    ):
+                        if not obscured:
+                            self.controls.release()
+                            self.log("登录期间暂不可见，已停止输入。切回游戏后自动核对画面")
+                        obscured = now or 0.01
+                        self.delay(0.5)
+                        continue
                     if "遮挡" in str(exc):
                         if not obscured:
                             obscured = now
@@ -582,6 +661,9 @@ class Runner:
                         continue
                     raise
                 d = mission.decide(f)
+                if d.tag == "auth_pending" and now - last_progress >= 5:
+                    d = Step("login", "登录入口仍未变化，请在游戏内核对并完成登录", tag="manual")
+                self.publish_scan(f, d, private=auth_start is not None)
                 if (
                     d.op == "wait"
                     and now - last_progress > min(12, self.conf.wait_seconds * 0.65)
@@ -611,17 +693,46 @@ class Runner:
                         d = Step("return", "未能核实结果，返回舰桥后跳过此项", tag="unconfirmed")
                 if d.op == "login":
                     if auth_start is None:
-                        self.log("需要本人在小米渠道扫码，已暂停操作，登录后自动继续", "login")
+                        self.controls.release()
                         auth_start = now
+                        self.switches.login_until = now + 600
+                        auth_reported = False
+                        auth_frames = 0
+                    auth_frames = auth_frames + 1 if auth_kind == d.tag else 1
+                    auth_kind = d.tag
                     gate.previous = None
-                    self.delay(1.1)
+                    # Allow a cached session to finish loading. Never interact with a login challenge.
+                    if (
+                        not auth_reported
+                        and auth_frames >= 2
+                        and (d.tag != "channel" or now - auth_start >= 3)
+                    ):
+                        self.log(d.note, "login")
+                        auth_reported = True
+                    self.delay(1.1 if auth_reported else 0.45)
                     continue
                 if auth_start is not None:
+                    auth_frames = 0
+                    if d.op == "wait" and not f.text("加载中|正在加载|正在连接服务器|登录成功"):
+                        gate.previous = None
+                        self.delay(0.4)
+                        continue
+                    # A single clear frame could be a flickering dialog. Keep the same notification
+                    # and deadline until a fresh pair of consistent decisions confirms the transition.
+                    if d.op not in ("wait", "stop") and (
+                        gate.previous is None or not gate.previous.corroborates(d)
+                    ):
+                        gate.previous = d
+                        self.delay(0.15)
+                        continue
                     start += now - auth_start
                     last_progress = now
                     auth_start = None
+                    self.switches.login_until = 0.0
                     self.log("登录提示已消失，重新识别", "running")
                 if d.op == "stop":
+                    if d.tag == "relogin":
+                        self.log("任务中的登录状态发生变化，请在游戏内完成验证", "login")
                     raise Interrupted(d.note)
                 if not gate.consider(d):
                     if d.op == "wait":
@@ -677,21 +788,18 @@ class Runner:
             self.records = load_records(self.directory)
             monitor = threading.Thread(target=self.switches.monitor, daemon=True)
             monitor.start()
-            self.log("正在连接崩坏3，至少 5 秒后操作。F8 暂停或继续，F9 停止", "starting")
+            self.log("正在连接崩坏3，至少 5 秒后操作。F7 悬浮显示，F8 暂停或继续，F9 停止", "starting")
             earliest = time.monotonic() + 5
             self.connect()
+            if self.bound is not None:
+                self.bound(self.window)
             engine()
             self.delay(max(0, earliest - time.monotonic()))
             with Camera(self.window, method=self.conf.capture) as cam:
                 self.camera = cam
                 self.controls = Controls(self.window, cam.bounds, self.switches.check)
                 self.log(f"已绑定崩坏3 · {cam.w} × {cam.h} · {self.conf.layout}")
-                if self.cold_start and plan[0] != "login":
-                    self.log("等待登录并进入舰桥，不重复执行登舰签到", "waiting")
-                    entry = Mission("login", self.conf)
-                    entry.entry_only = True
-                    self.drive(entry)
-                    self.controls.release()
+                self.enter_if_needed(plan[0])
                 self.in_queue = len(plan) > 1
                 for self.code in plan:
                     self.log("开始", "running")

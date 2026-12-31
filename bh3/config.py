@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .paths import DATA
 
+HUD_MODES = ("状态球", "识别详情", "仅小球", "关闭")
 ACTIVITY_GOAL = 600
 # These are the only tasks that can spend a combat opportunity in the daily queue.
 ACTIVITY_TASKS = frozenset({"materials", "exp_send", "quiz", "frontier", "arena_lite", "mirage", "adventure"})
@@ -39,7 +40,7 @@ class Task:
 
 TASKS = {
     "login": Task(
-        "登舰与签到", "日常", "识别渠道服入口，等你扫码，领取签到与已生效月卡的每日奖励。", enabled=True
+        "登舰与签到", "日常", "沿用游戏登录状态，需验证时提醒。领取签到与已生效月卡的每日奖励。", enabled=True
     ),
     "mail": Task("邮件附件", "日常", "只领可领附件，不删除邮件。", enabled=True),
     "coins": Task("家园金币", "家园", "识别金币与满溢图标，领取后复核。", enabled=True),
@@ -335,6 +336,8 @@ class Config:
     adventure_reward: str = "水晶"
     adventure_limit: int = 5
     launch: bool = True
+    hud_mode: str = "状态球"
+    login_notify: bool = True
     game_exe: str = ""
 
     def validate(self):
@@ -342,6 +345,8 @@ class Config:
             raise ValueError("任务清单不完整或有重复项")
         if len(self.enabled) != len(set(self.enabled)) or set(self.enabled) - TASKS.keys():
             raise ValueError("任务选择包含未知项目")
+        if self.hud_mode not in HUD_MODES:
+            raise ValueError("悬浮显示模式无效")
         if self.layout not in KEYS or self.capture not in ("screen", "print"):
             raise ValueError("操作或截图方式无效")
         if (
@@ -384,6 +389,7 @@ class Config:
         for attr in (
             "skip",
             "launch",
+            "login_notify",
             "first_commission",
             "refill",
             "refill_max",

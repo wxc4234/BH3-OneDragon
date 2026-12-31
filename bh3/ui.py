@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from . import VERSION
 from .config import ACTIVITY_GOAL, ACTIVITY_TASKS, MIRAGE_TYPES, TASKS, TEAM_POS, Config, load_records, period
+from .hud import GameHud, Preview
 from .lock import single_instance
 from .paths import DATA, RES
 from .run import Runner, Switches
@@ -42,7 +43,7 @@ NAV = [
     ("team", "编队与战斗", "为已有预设配置动作循环，再按玩法指定方案"),
     ("realm", "往世乐土", "单独领取周奖励，或按策略接管乐土挑战"),
     ("spark", "历练与委托", "设置开放世界冒险委托，达到每日目标就停"),
-    ("options", "游戏设置", "配置游戏路径、截图方式和战斗按键"),
+    ("options", "游戏设置", "配置自动登录、悬浮球、画面识别和战斗按键"),
     ("time", "运行记录", "查看每一步操作和未完成的原因"),
 ]
 
@@ -70,7 +71,7 @@ def start_instructions(plan):
         return "请先停在编队或战斗准备页。助手会选用已有预设，停在开战按钮前。"
     if plan == ["practice"]:
         return "从舰桥进入战术课堂，使用已通关的基础教学 1。仅在核实试用与 0 体力后开战。"
-    return "将从舰桥开始。如出现小米渠道登录页，请本人扫码，登录后自动继续。"
+    return "已有登录状态时自动进入舰桥。需要扫码或验证时等待你登录，切回游戏后继续。"
 
 
 def launch_summary(c):
@@ -153,7 +154,7 @@ class Confirm(QDialog):
             )
         info.addWidget(
             text(
-                "第三方自动操作可能违反游戏规则，存在账号风险。请保持前台无遮挡，运行中不要操作键鼠。F8 暂停，F9 停止。",
+                "第三方自动操作可能违反游戏规则，存在账号风险。请保持前台无遮挡，自动操作时请勿使用键鼠。F7 切换悬浮球，F8 暂停，F9 停止。",
                 "small",
                 True,
             )
@@ -171,6 +172,8 @@ class Confirm(QDialog):
 
 class Work(QThread):
     message = Signal(str, str, str)
+    bound = Signal(object)
+    scanned = Signal(object)
 
     def __init__(self, config, plan, directory, mode="run", parent=None):
         super().__init__(parent)
@@ -203,6 +206,8 @@ class Work(QThread):
                         self.success = True
                     return
                 runner = Runner(self.config, self.flags, self.message.emit, directory=self.directory)
+                runner.bound = self.bound.emit
+                runner.scanned = self.scanned.emit
                 self.success = runner.run(self.plan)
                 self.skipped = runner.skipped.copy()
         except Exception as e:  # noqa: BLE001 - propagate all worker failures to the main window
@@ -219,6 +224,7 @@ class Window(QMainWindow):
         self.saved = deepcopy(c)
         self.preview = preview
         self.worker = None
+        self.hud = None
         self.modified = False
         self.privileged = False if preview else admin()
         self.setWindowTitle("崩坏3一条龙")
@@ -259,7 +265,7 @@ class Window(QMainWindow):
         nav.addSpacing(10)
         nav.addWidget(line())
         nav.addSpacing(6)
-        for key, meaning in (("F8", "暂停 / 继续"), ("F9", "停止运行")):
+        for key, meaning in (("F7", "切换悬浮球"), ("F8", "暂停 / 继续"), ("F9", "停止运行")):
             shortcut = row(text(key, "key"), text(meaning, "railSmall"), None)
             shortcut.setContentsMargins(9, 0, 0, 0)
             nav.addLayout(shortcut)
@@ -438,6 +444,9 @@ class Window(QMainWindow):
         self.worker.finished.connect(self.finish)
         self.controls_enabled(False)
         if mode == "run":
+            self.hud = GameHud(self, c, plan, self.worker.flags)
+            self.worker.bound.connect(self.hud.bind, Qt.ConnectionType.QueuedConnection)
+            self.worker.scanned.connect(self.hud.scanned, Qt.ConnectionType.QueuedConnection)
             self.navigate(0)
             self.queue.set_filter("全部")
             self.queue.set_busy(True, plan)
@@ -463,6 +472,8 @@ class Window(QMainWindow):
             widget.setEnabled(value)
 
     def report(self, code, status, message):
+        if self.hud is not None:
+            self.hud.report(code, status, message)
         self.history.add(message)
         self.queue.event_line(code, status, message)
 
@@ -483,6 +494,9 @@ class Window(QMainWindow):
         worker = self.worker
         if worker is None:
             return
+        if self.hud is not None:
+            self.hud.finish()
+            self.hud = None
         self.worker = None
         self.controls_enabled(True)
         self.showNormal()
@@ -579,6 +593,10 @@ def render(win, target):
     dialog.close()
     win.resize(1000, 610)
     save(win, "-compact")
+    preview = Preview("识别详情", gallery=True)
+    preview.resize(580, preview.height())
+    save(preview, "-hud")
+    preview.close()
     win.close()
 
 

@@ -6,7 +6,6 @@ from __future__ import annotations
 import time
 
 from .battle import HudReader, Rotation, white_panel
-from .vision import Frame
 from .windows import Interrupted, NotReady
 
 
@@ -33,7 +32,7 @@ def realm_loop(runner, mission):
             if now - progress > max(40, r.conf.wait_seconds):
                 raise Interrupted("乐土画面没有进展，停止于" + (last or "等待楼层"))
             try:
-                f = Frame(r.camera.read())
+                f = r.read_frame()
             except NotReady as e:
                 rotation.interrupt(r.controls)
                 gate.previous = None
@@ -47,6 +46,7 @@ def realm_loop(runner, mission):
                     f, now, permit_ocr=False, detect_role=mission.team.style in ("识别角色", "千星开环")
                 )
                 if hud.live and not white_panel(f) and (rotation.held or now < next_scan):
+                    r.publish_scan(f)
                     rotation.tick(hud, now, r.controls, r.conf.keys)
                     if now - last_report >= 6:
                         r.log(f"乐土第 {state.floor} 层 · 已执行 {total_moves + rotation.moves} 个战斗动作")
@@ -60,7 +60,10 @@ def realm_loop(runner, mission):
             if rotation.held:
                 rotation.interrupt(r.controls)
             decision = mission.decide(f)
+            r.publish_scan(f, decision)
             if decision.op == "stop":
+                if decision.tag == "relogin":
+                    r.log("乐土登录状态发生变化，请在游戏内完成验证", "login")
                 raise Interrupted(decision.note)
             if decision.op == "battle":
                 hud = reader.scan(
@@ -91,6 +94,7 @@ def realm_loop(runner, mission):
             combat = False
             if decision.op in ("login", "wait"):
                 if decision.op == "login":
+                    r.log("乐土登录状态发生变化，请在游戏内完成登录", "login")
                     raise Interrupted("登录状态变化，完成扫码后可用关内接管")
                 gate.previous = None
                 if last != decision.note:

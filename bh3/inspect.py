@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read-only diagnostics. No input calls, game images or raw OCR text in the report."""
 
+import re
 import time
 from dataclasses import asdict, dataclass
 
-from .vision import Frame, engine
+from .vision import Frame, Hit, engine
 
 BRIDGE = (855, 235, 350, 365)
 ATTACK = (1010, 200, 270, 310)
@@ -12,8 +13,20 @@ DORM = (920, 575, 320, 142)
 MISSIONS = (0, 38, 190, 155)
 ARMADA = (690, 590, 248, 130)
 MAIL = (0, 215, 250, 188)
-LOGIN_TEXT = r"扫码登录|扫码登陆|二维码|扫描登录|扫描登入|登录方式|登录其他账号|登录失效|请重新登录|账号登录|手机验证码|登录过期|重新扫码|登录确认|登录已失效"
-TITLE_TEXT = r"点击任意(位置|处|区域|地方|空白处)(进入|继续)|点击进入游戏|点击屏幕进入"
+LOGIN_TEXT = r"扫码登[录陆]|二维码|扫描登[录入]|请.*扫码|手机扫码|打开.{0,8}扫描|重新扫码"
+MANUAL_LOGIN = (
+    r"请在手机上确认|登录(?:状态)?(?:已)?(?:过期|失效)|请重新登录|登录确认|确认登录其他账号|未登录|验证码|"
+    r"输入密码|密码登录|请选择登录方式|请先登录|账号已过期|选择(?:一个|其他|登录)?[账帐][号户]|"
+    r"账号选择|账号列表|人机验证|安全验证|需要登录|登录失败|账号异常|身份验证|更换登录方式"
+)
+TITLE_AREA = (250, 300, 815, 390)
+TITLE_TEXT = (
+    r"^(?:请)?(?:点击|轻触|点按|触摸)(?:(?:(?:屏幕)?任意(?:位置|处|区域|地方|空白处)|屏幕|空白处)"
+    r"(?:进入(?:游戏|舰桥)?|继续游戏)|进入游戏|进入舰桥|继续游戏)[!。…]*$"
+)
+SESSION_AREA = (280, 235, 760, 445)
+SESSION_TEXT = r"^(?:使用当前账号登录|使用上次账号登录|继续登录|一键登录|快速登录|直接登录|立即进入游戏)$"
+ACCOUNT_HINT = r"更换账号|切换账号|账号管理|上次登录|上次账号|当前账号|欢迎回来|已登录|登录记录|渠道[0-9一二三四五六七八九]+服"
 GUARD_TEXT = (
     r"确认购买|是否购买|立即购买|购买数量|购买体力|充值中心|确认支付|"
     r"支付金额|去支付|是否消耗.*水晶|消耗.{0,8}水晶|水晶.{0,6}(兑换|购买)|"
@@ -51,14 +64,62 @@ def bridge(f: Frame):
     return bool((logo and count >= 1) or (count >= 3 and buttons["出击"]))
 
 
+@dataclass(frozen=True)
+class LoginView:
+    state: str = ""
+    button: Hit | None = None
+    tag: str = ""
+
+
+def login_view(f: Frame) -> LoginView:
+    view = _login_view(f)
+    if view.state:
+        f.sensitive = True
+    return view
+
+
+def _login_view(f: Frame) -> LoginView:
+    """A visible authorization challenge always wins over the title text behind it."""
+    if f.text(LOGIN_TEXT, confidence=0.60) or f.match("login_scan", (437, 411, 410, 190), 0.91):
+        return LoginView("等待扫码", tag="qr")
+    if f.text(MANUAL_LOGIN, confidence=0.60):
+        return LoginView("等待登录", tag="manual")
+    account = f.text(ACCOUNT_HINT)
+    if sum(bool(re.fullmatch(SESSION_TEXT, word.label) or word.label == "键登录") for word in f.words) > 1:
+        return LoginView("等待登录", tag="manual")
+    if btn := f.text(TITLE_TEXT, TITLE_AREA, 0.74):
+        return LoginView("登录后入口", btn, "enter")
+    if account:
+        if btn := f.text(SESSION_TEXT, SESSION_AREA, 0.82):
+            return LoginView("已有登录记录", btn, "session")
+        # The DB detector can omit the first horizontal stroke in 一键登录. Re-read the
+        # entire line with left padding and require the complete label before acting.
+        if fragment := f.text("^键登录$", SESSION_AREA, 0.85):
+            x, y, w, h = fragment.rect
+            roi = (x - h, y - 5, w + h + 7, h + 10)
+            if (
+                12 <= h <= 64
+                and x >= h
+                and y >= 5
+                and x + w + 7 <= 1280
+                and y + h + 5 <= 720
+                and (btn := f.local_text("^一键登录$", roi, single=True, confidence=0.90))
+            ):
+                return LoginView("已有登录记录", btn, "session")
+        if btn := f.text(r"^(?:进入游戏|开始游戏|点击任意处继续|点击屏幕继续)$", TITLE_AREA, 0.84):
+            return LoginView("登录后入口", btn, "enter")
+        if not f.text(r"登录其他账号|其他登录方式|账号登录|登录方式") and (
+            btn := f.local_text(TITLE_TEXT, (404, 410, 485, 228), confidence=0.82)
+        ):
+            return LoginView("登录后入口", btn, "enter")
+        return LoginView("渠道服入口", tag="channel")
+    if f.text(r"登录方式|登录其他账号|^账号登录$|^登录游戏$|^一?键登录$|^快速登录$|^立即登录$|^登录$"):
+        return LoginView("等待登录", tag="manual")
+    return LoginView()
+
+
 def login_state(f: Frame):
-    if f.text(LOGIN_TEXT):
-        return "等待扫码"
-    if f.text(TITLE_TEXT, (250, 310, 815, 370)):
-        return "登录后入口"
-    if f.text(r"更换账号|切换账号|渠道[0-9一二三四五六七八九]+服", (300, 568, 980, 152)):
-        return "渠道服入口"
-    return ""
+    return login_view(f).state
 
 
 def abyss_notice(f: Frame):
@@ -185,8 +246,10 @@ def diagnose(f: Frame) -> Diagnosis:
     details = []
     if page == "等待扫码":
         details.append("请在手机上完成小米渠道授权")
-    elif page in ("登录后入口", "渠道服入口"):
-        details.append("保留当前区服，请在游戏内完成登录")
+    elif page in ("登录后入口", "已有登录记录"):
+        details.append("已检测到入口，运行时将核对后使用当前登录状态进入游戏")
+    elif page in ("等待登录", "渠道服入口"):
+        details.append("请在游戏内完成登录，助手不会选择或切换账号")
     elif page not in ("需要人工确认", "体力不足", "网络或更新提示"):
         if page == "舰桥":
             buttons = [k for k, v in bridge_buttons(f).items() if v]
@@ -253,7 +316,14 @@ def probe(method="screen", *, conf=None, records=None):
         config = conf or Config.load()
         active = config.plan(load_records() if records is None else records)
         report = asdict(diagnose(frame))
-        if active and report["page"] not in ("等待扫码", "渠道服入口", "登录后入口", "快捷购买"):
+        if active and report["page"] not in (
+            "等待扫码",
+            "等待登录",
+            "渠道服入口",
+            "登录后入口",
+            "已有登录记录",
+            "快捷购买",
+        ):
             first = "daily" if active[0] in ACTIVITY_TASKS else active[0]
             report["预判"] = Mission(first, config).decide(frame).note
         return {"尺寸": [camera.w, camera.h], "截图方式": method, **report}

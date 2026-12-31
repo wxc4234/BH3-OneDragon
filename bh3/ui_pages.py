@@ -15,7 +15,8 @@ from PySide6.QtWidgets import (
 )
 
 from .battle import BEATS, ROLES, ROTATIONS, parse_combo
-from .config import KEYS, LABELS, LESSONS, MIRAGE_TYPES, STYLES, TASKS, TEAM_POS, Config, Team
+from .config import HUD_MODES, KEYS, LABELS, LESSONS, MIRAGE_TYPES, STYLES, TASKS, TEAM_POS, Config, Team
+from .hud import Preview
 from .startup import detect_game
 from .ui_kit import Switch, button, card, checkbox, combo, field, layout, line, number, row, scroller, text
 
@@ -376,12 +377,44 @@ class Settings(Page):
         box.addLayout(row(self.exe, self.discover, choose))
         box.addWidget(
             text(
-                "小米渠道服登录由你在手机上完成。遇到扫码页时停止输入，最多等待 10 分钟。助手不保存二维码、密码或登录凭据。",
+                "已有登录状态时自动进入舰桥。若小米渠道服要求扫码或验证，助手会停止输入，最多等你 10 分钟。登录后切回游戏即可继续。",
                 "notice",
                 True,
             )
         )
+        box.addWidget(line())
+        self.notify = Switch("登录提醒", c.login_notify)
+        box.addLayout(
+            option(
+                "登录提醒",
+                "需要你操作时发送 Windows 通知。不会保存或转发二维码、账号或登录凭据。",
+                self.notify,
+            )
+        )
         self.body.addWidget(panel)
+        overlay, box = card()
+        self.hud_mode = combo(HUD_MODES, c.hud_mode, 144)
+        self.hud_mode.setAccessibleName("游戏内悬浮显示")
+        box.addLayout(
+            row(
+                text("游戏内悬浮球", "h2"),
+                text("效果预览", "pill"),
+                None,
+                text("默认显示", "small"),
+                self.hud_mode,
+            )
+        )
+        self.hud_preview = Preview(c.hud_mode)
+        self.hud_mode.currentTextChanged.connect(self.hud_preview.set_mode)
+        box.addWidget(self.hud_preview)
+        box.addWidget(
+            text(
+                "运行时按 F7 切换显示。状态球显示任务进度和 OCR 耗时，识别详情会标出文字、图标和点击位置。切出游戏后自动隐藏。",
+                "small",
+                True,
+            )
+        )
+        self.body.addWidget(overlay)
         controls, box = card()
         self.mode = combo(KEYS, c.layout, 127)
         reset = button("套用默认键位", "reload")
@@ -424,7 +457,7 @@ class Settings(Page):
         )
         box.addWidget(
             text(
-                "推荐使用 16∶9 前台窗口。本机校准分辨率为 2560 × 1440。请移开悬浮窗和桌宠，切走焦点或移动窗口可能使任务停止。",
+                "推荐使用 16∶9 前台窗口。本机校准分辨率为 2560 × 1440。请移开其他悬浮窗和桌宠。执行任务时切走焦点或移动窗口可能使任务停止。",
                 "small",
                 True,
             )
@@ -454,6 +487,8 @@ class Settings(Page):
         c.layout = self.mode.currentText()
         c.keys = {key: pick.currentText() for key, pick in self.keys.items()}
         c.launch = self.launch.isChecked()
+        c.hud_mode = self.hud_mode.currentText()
+        c.login_notify = self.notify.isChecked()
         c.game_exe = self.exe.text().strip().strip('"')
         c.capture = ["screen", "print"][self.method.currentIndex()]
         c.wait_seconds = self.timeout.value()

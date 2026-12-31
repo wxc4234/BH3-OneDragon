@@ -2,6 +2,7 @@
 """Local PP-OCRv6 inference and icon matching. All geometry uses the 1280 x 720 client area."""
 
 import re
+import time
 import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
@@ -145,18 +146,61 @@ def template(alias: str):
     return bgr, mask
 
 
+@dataclass(frozen=True)
+class Marker:
+    kind: str
+    rect: Rect
+    confidence: int
+
+
+@dataclass(frozen=True)
+class Scan:
+    """Numeric-only HUD data. No frames, recognized strings or account details cross threads."""
+
+    ms: int | None = None
+    words: int = 0
+    icons: int = 0
+    markers: tuple[Marker, ...] = ()
+    target: Point | None = None
+    activity: int | None = None
+    private: bool = False
+
+
 class Frame:
     def __init__(self, pixels: np.ndarray, words: list[Hit] | None = None):
         self.img = canonical(pixels)
         self._words = words
+        self.sensitive = False
         self.matches: dict[tuple, Hit | None] = {}
         self._crops: dict[tuple, list[Hit]] = {}
         self.evidence: list[Hit] = []
+        self._icons = set()
+        self._ocr_time = 0.0
+        self._ocr_calls = 0
+        self._ocr_words = 0
+
+    def _read(self, image, single=False):
+        started = time.perf_counter()
+        hits = engine().read(image, single=single)
+        self._ocr_calls += 1
+        self._ocr_time += time.perf_counter() - started
+        self._ocr_words += len(hits)
+        return hits
+
+    def scan(self, *, private=False, target=None, activity=None):
+        ms = max(1, round(1000 * self._ocr_time)) if self._ocr_calls else None
+        if private or self.sensitive:
+            return Scan(ms=ms, private=True)
+        markers = tuple(
+            Marker("模板" if id(hit) in self._icons else "OCR", hit.rect, round(100 * hit.score))
+            for hit in self.evidence[-12:]
+        )
+        return Scan(ms, self._ocr_words, len(self._icons), markers, target, activity)
 
     @property
     def words(self):
         if self._words is None:
-            self._words = engine().read(self.img)
+            self._words = self._read(self.img)
         return self._words
 
     def crop(self, roi):
@@ -182,7 +226,7 @@ class Frame:
         if key not in self._crops:
             self._crops[key] = [
                 Hit(t.label, (t.rect[0] + roi[0], t.rect[1] + roi[1], *t.rect[2:]), t.score)
-                for t in engine().read(self.crop(roi), single)
+                for t in self._read(self.crop(roi), single)
             ]
         return self._crops[key]
 
@@ -227,6 +271,7 @@ class Frame:
             self.matches[key] = best
         hit = self.matches[key]
         if hit and hit.score >= threshold:
+            self._icons.add(id(hit))
             if hit not in self.evidence:
                 self.evidence.append(hit)
             return hit

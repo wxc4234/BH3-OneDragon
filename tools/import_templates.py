@@ -13,6 +13,7 @@ source = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".work" / "Maa_bbb"
 target = ROOT / "resources/templates"
 target.mkdir(parents=True, exist_ok=True)
 paths = {
+    "login_scan": "进入游戏/扫码登录/已进入准备扫码登录界面",
     "bridge": "主页UI/休伯利安主界面",
     "bridge_mask": "主页UI/休伯利安主界面绿幕",
     "dorm": "主页UI/家园",

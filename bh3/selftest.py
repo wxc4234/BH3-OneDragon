@@ -43,6 +43,14 @@ def check():
     protected = Frame(dark.img, words=[Hit("确认购买", (520, 263, 101, 48))])
     if any(Mission(code, config).decide(protected).op != "stop" for code in TASKS):
         raise RuntimeError("购买确认保护失效")
+    title = Hit("点击任意处进入游戏", (528, 517, 226, 40))
+    entry = Mission("login", config)
+    entry.entry_only = True
+    if entry.decide(Frame(dark.img, words=[title])).tag != "enter":
+        raise RuntimeError("登录后入口识别失败")
+    challenge = Frame(dark.img, words=[title, Hit("请扫码登录", (516, 341, 140, 32))])
+    if entry.decide(challenge).op != "login" or not challenge.scan().private:
+        raise RuntimeError("登录等待或悬浮隐私保护失效")
     counter = dark.img.copy()
     counter[217:279, 570:740] = (75, 225, 255)
     words = [Hit("每日历练值", (210, 663, 129, 31)), Hit("领取", (620, 231, 52, 28))]
@@ -69,4 +77,4 @@ def check():
         if detect(dark):
             raise RuntimeError("空白画面出现传送门误识别")
         extra = "乐土传送门模型校验与推理通过"
-    return f"离线自检通过 · {len(files)} 张模板 · 中文 OCR · {len(TASKS)} 项任务 · 600 即停与单笔委托通过 · 空白帧无点击 · 购买保护通过 · {extra}"
+    return f"离线自检通过 · {len(files)} 张模板 · 中文 OCR · {len(TASKS)} 项任务 · 登录与扫码保护通过 · 600 即停与单笔委托通过 · 空白帧无点击 · 购买保护通过 · {extra}"

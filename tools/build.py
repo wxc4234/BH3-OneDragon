@@ -78,7 +78,7 @@ def verify(stage):
     report = probe / "data" / "diagnostic.txt"
     print(report.read_text("utf8"), flush=True)
     check("--ui-test", str(stage / "panel.png"))
-    for suffix in ["", "-1", "-2", "-3", "-4", "-5", "-6", "-confirm", "-compact"]:
+    for suffix in ["", "-1", "-2", "-3", "-4", "-5", "-6", "-confirm", "-compact", "-hud"]:
         if (stage / ("panel" + suffix + ".png")).stat().st_size < 2500:
             raise RuntimeError("离线面板渲染不完整")
     return folder

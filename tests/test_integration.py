@@ -52,8 +52,7 @@ def replay(monkeypatch, tmp_path, code, config, sequence):
     r.log_path.parent.mkdir(parents=True, exist_ok=True)
     r.delay = lambda duration: None
     r.window = r.camera = r.controls = Replay(sequence)
-    for name in ["bh3.run.Frame", "bh3.realm_run.Frame"]:
-        monkeypatch.setattr(name, lambda f: f)
+    monkeypatch.setattr("bh3.run.Frame", lambda f: f)
     return r
 
 

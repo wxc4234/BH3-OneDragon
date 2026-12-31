@@ -1,6 +1,10 @@
 {
   "revision": "2e0a6a1091a099252072d738d1ab7394245256b8",
   "files": {
+    "login_scan": {
+      "origin": "assets/resource/base/image/进入游戏/扫码登录/已进入准备扫码登录界面.png",
+      "sha256": "f9b86d0ebd2eef9bf5b18c381d6c4c7c1dd420387351702ca30ee6cd036752ab"
+    },
     "bridge": {
       "origin": "assets/resource/base/image/主页UI/休伯利安主界面.png",
       "sha256": "83fa185e2b45667a67c4c1e036e3f891b4bfd8c024b2251ab5a396e66f8320ee"
