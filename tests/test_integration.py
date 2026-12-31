@@ -66,10 +66,12 @@ def test_realm_replay(monkeypatch, tmp_path, frame):
         ("选择刻印", 1144, 669),
         ("常规增伤祝福", 735, 212),
         ("星环爆发祝福", 710, 366),
-        ("雷电元素伤害", 728, 518),
+        ("雷电元素伤害祝福", 728, 518),
     ]
     selection = frame(*base)
     lit = frame(*base, yellow=[(1010, 647, 225, 48)])
+    for y in (338, 478):
+        lit.img[y : y + 2, 510:1240] = (131, 204, 250)
     gates = frame(
         ("16/17", 204, 57),
         ("请选择下一层传送锚点", 630, 111),
@@ -86,12 +88,12 @@ def test_realm_replay(monkeypatch, tmp_path, frame):
         tmp_path,
         "realm",
         c,
-        [selection] * 4 + [lit] * 2 + [gates] * 2 + [fight] * 8 + [result] * 2,
+        [selection] * 8 + [lit] * 2 + [gates] * 2 + [fight] * 8 + [result] * 2,
     )
     monkeypatch.setattr("bh3.realm.detect", lambda f: [])
     outcome = r.run_mission()
     assert "第 17 层" in outcome and "1 个刻印" in outcome
-    assert len(r.controls.clicks) == 3 and r.controls.clicks[-1] == (928, 193)
+    assert r.controls.clicks == [(945, 568), (576, 396), (1144, 669), (928, 193)]
     assert r.controls.keys[0] == ("W", True)
     assert not r.controls.down
 
@@ -196,6 +198,7 @@ def test_gui_private_data_guard():
         "data/file.txt",
         "_internal/settings.json",
         "a/completed.json",
+        "a/realm_shop_visit.json",
         "logs/r.log",
         "elysian.onnx",
         "../x",

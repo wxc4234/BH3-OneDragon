@@ -359,6 +359,12 @@ class Rotation:
             if hud.hint == "武器技" and not ready("weapon", 0.55):
                 return BEATS["普攻"]
             return BEATS[hud.hint]
+        if self.team.style == "千星开环" and hud.mech:
+            # The mech has a single J attack. Never insert a queued ult, a dodge,
+            # movement or a charge between its repeated attack prompts.
+            self.approached = True
+            self.burst.clear()
+            return Beat("attack", 46, 36)
         if self.team.auto_dodge and hud.threat and ready("dodge", 1.65):
             return BEATS["闪避"]
         if self.team.approach and not self.approached:
@@ -367,13 +373,13 @@ class Rotation:
         if self.team.style == "千星开环":
             if self.burst:
                 return self.burst.pop(0)
-            if hud.mech:
-                return BEATS["普攻"]
             if hud.ring and ready("ring", 8) and ready("burst", 8):
                 self.last["burst"] = now
                 # Within ER the two team switches call the two stage supports.
-                self.burst = [Beat("second", 65, 80), Beat("support", 70, 90), BEATS["开环"], BEATS["必杀"]]
+                self.burst = [Beat("second", 65, 80), Beat("ring", 66, 40)]
                 return Beat("first", 65, 80)
+            if hud.ultimate and ready("ultimate", 2.6):
+                return BEATS["必杀"]
             if hud.gauge and ready("weapon", 1.35):
                 return Beat("weapon", 940, 180)
             if hud.charging and ready("weapon", 1.06):
@@ -399,6 +405,16 @@ class Rotation:
         if self.confirmed < 2:
             return None
         self.was_active = True
+        evasive = (
+            self.team.style == "千星开环"
+            and self.team.auto_dodge
+            and hud.threat
+            and not hud.mech
+            and now - self.last.get("dodge", -100.0) >= 1.65
+        )
+        if evasive and self.held and self.held.key in ("attack", "weapon", "forward"):
+            # A cue may arrive just after a long charge began. Release before K.
+            self.release_at = now
         if self.held:
             if now < self.release_at:
                 return None
@@ -406,7 +422,7 @@ class Rotation:
                 controls.key(keys[self.held.key], False)
             self.ready_at = now + self.held.rest / 1000
             self.held = None
-        if now < self.ready_at:
+        if not evasive and now < self.ready_at:
             return None
         beat = self.next(hud, now)
         if beat.key:

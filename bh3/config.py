@@ -106,7 +106,7 @@ TASKS = {
     "realm": Task(
         "往世乐土",
         "出击",
-        "自动进入深层序列，优先续打。新开局优先减负战斗，按设置选增益、选角、作战和找门。",
+        "自动进入深层序列，优先续打。新开局优先减负战斗，按设置选增益、选角、作战、找门、购买和升级刻印。",
         interval="always",
         combat=True,
     ),
@@ -175,7 +175,8 @@ REALM_AUTO = "自动挑战"
 REALM_RESUME = "继续已有挑战"
 REALM_NEW = "新开深层序列"
 REALM_TAKEOVER = "仅关内接管"
-REALM_MODES = (REALM_AUTO, REALM_RESUME, REALM_NEW, REALM_TAKEOVER)
+REALM_CHECK = "核对出战位"
+REALM_MODES = (REALM_AUTO, REALM_RESUME, REALM_NEW, REALM_TAKEOVER, REALM_CHECK)
 REALM_DOORS = "真我 浮生 黄金 救世 螺旋 天慧 繁星 刹那 戒律 旭光 无限 空梦 鏖灭"
 REALM_SIGNS = "全伤害提高 敌人受到的全伤害 元素穿透 物理穿透 元素伤害 物理伤害 回复能量 能量上限"
 VITA_DOORS = "真我 浮生 黄金 螺旋 救世 天慧 繁星 戒律 刹那 无限 旭光 空梦 鏖灭"
@@ -331,6 +332,8 @@ class Config:
     realm_exclusive: str = VITA_EXCLUSIVE
     realm_fallback: bool = True
     realm_walk: bool = True
+    realm_shop: bool = True
+    realm_upgrade: bool = True
     realm_minutes: int = 35
     realm_expected: str = "孑遗千星"
     lesson: str = "孑遗千星"
@@ -408,6 +411,8 @@ class Config:
             "realm_auto_buff",
             "realm_fallback",
             "realm_walk",
+            "realm_shop",
+            "realm_upgrade",
             "realm_vita",
         ):
             if type(getattr(self, attr)) is not bool:
@@ -493,7 +498,11 @@ class Config:
             raise ValueError("请将免费训练放在最后，编队与接管类任务需单独运行。")
         if "prepare" in plan and not self.teams[self.selection["prepare"]].position:
             raise ValueError("仅选编队需要设置游戏预设位置")
-        if "realm" in plan and self.realm_mode in (REALM_AUTO, REALM_NEW) and not self.realm_expected.strip():
+        if (
+            "realm" in plan
+            and self.realm_mode in (REALM_AUTO, REALM_NEW, REALM_CHECK)
+            and not self.realm_expected.strip()
+        ):
             raise ValueError("自动开局需要核对出战位，请填写乐土角色名或套用孑遗千星方案")
         if len(plan) > 1 and any(k in plan for k in INDEPENDENT):
             raise ValueError("请单独运行乐土战斗、编队或战斗接管，也可点击任务右侧的三角。")

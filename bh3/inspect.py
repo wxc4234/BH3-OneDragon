@@ -183,6 +183,10 @@ def identify(f: Frame) -> str:
         return "教学入口"
     if f.text("开始训练|进入训练|战场训练|训练模式|训练战场"):
         return "战场训练入口"
+    from .realm_party import portrait_picker
+
+    if portrait_picker(f):
+        return "出战选角 · 头像列表"
     if f.text("预设队伍|预设编队", (1070, 0, 210, 85)):
         return "预设队伍"
     if f.text("预设队伍|预设编队|战斗准备|开始战斗|^开战$"):
@@ -236,7 +240,7 @@ def identify(f: Frame) -> str:
     return "未识别"
 
 
-def diagnose(f: Frame) -> Diagnosis:
+def diagnose(f: Frame, *, expected="孑遗千星") -> Diagnosis:
     """Only known labels appear in the report. Never export free-form OCR output."""
     from .battle import HudReader, teaching_hint
     from .training import end_notice, interaction
@@ -251,6 +255,11 @@ def diagnose(f: Frame) -> Diagnosis:
     elif page in ("等待登录", "渠道服入口"):
         details.append("请在游戏内完成登录，助手不会选择或切换账号")
     elif page not in ("需要人工确认", "体力不足", "网络或更新提示"):
+        if page == "暂停菜单":
+            from .realm_hud import pause_button
+
+            if pause_button(f):
+                details.append("已核实乐土战况报告和右侧继续战斗按钮")
         if page == "舰桥":
             buttons = [k for k, v in bridge_buttons(f).items() if v]
             if buttons:
@@ -268,6 +277,40 @@ def diagnose(f: Frame) -> Diagnosis:
                     details.append("教学结束指引已出现")
                 elif hint := teaching_hint(f):
                     details.append("教学提示为" + hint)
+        if page == "往世乐土 · 关内" or (
+            page in ("战斗中", "战斗 HUD 候选", "未识别") and f.text("减负|抵达|层数|得分", (0, 0, 337, 136))
+        ):
+            from .realm_hud import field_info
+
+            details.extend(field_info(f))
+        if page == "往世乐土 · 关内商店":
+            from .realm_shop import info
+
+            details.extend(info(f))
+        if page == "往世乐土 · 刻印":
+            from .realm import cards, floor_number, signet_button
+
+            options = cards(f)
+            n = floor_number(f)
+            layout = (
+                "核心"
+                if options and options[0].core
+                else "专属"
+                if options and options[0].blessing
+                else "常规"
+            )
+            details.append(
+                (f"第 {n} 层" if n else "本页未显示层数")
+                + f" · {layout}刻印 {len(options)} 张 · 读到 {sum(bool(c.title) for c in options)} 个标题"
+            )
+            for card in options:
+                if card.highlighted:
+                    details.append(f"第 {card.index} 项金框已亮")
+            details.append("确认可用" if signet_button(f) else "等待点亮确认")
+        if page == "出战选角 · 头像列表":
+            from .realm_party import picker_info
+
+            details.extend(picker_info(f, expected))
         if page == "往世乐土 · 深层序列":
             from .realm_buffs import buff_rows
             from .realm_entry import battle_entry
@@ -332,8 +375,29 @@ def probe(method="screen", *, conf=None, records=None):
         frame = Frame(camera.read(preview=True))
         config = conf or Config.load()
         active = config.plan(load_records() if records is None else records)
-        report = asdict(diagnose(frame))
-        if active and report["page"] not in (
+        report = asdict(diagnose(frame, expected=config.realm_expected))
+        if report["page"] in {
+            "出战选角 · 头像列表",
+            "往世乐土 · 出战准备",
+            "往世乐土 · 刻印",
+            "往世乐土 · 关内",
+            "往世乐土 · 传送门",
+            "往世乐土 · 关内商店",
+        }:
+            mission = Mission("realm", config)
+            plan = mission.decide(frame)
+            if plan.tag.startswith("er_floor_"):
+                # The floor marker is internal only. Show the next actionable step as well.
+                mission.commit(plan)
+                report["预判"] = plan.note + " · " + mission.decide(frame).note
+            else:
+                report["预判"] = plan.note
+        elif report["page"] == "暂停菜单":
+            from .realm_hud import pause_button
+
+            if pause_button(frame):
+                report["预判"] = "仅启动命令行关内接管时可继续战斗"
+        elif active and report["page"] not in (
             "等待扫码",
             "等待登录",
             "渠道服入口",

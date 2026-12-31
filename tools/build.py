@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -91,9 +92,74 @@ def private_entry(filename):
         or ".." in member.parts
         or member.parts[:2] == (NAME, "data")
         or member.name.casefold()
-        in {"settings.json", "completed.json", "diagnostic.txt", "elysian.onnx", "realm_buffs.json"}
+        in {
+            "settings.json",
+            "completed.json",
+            "diagnostic.txt",
+            "elysian.onnx",
+            "realm_buffs.json",
+            "realm_shop_visit.json",
+        }
         or member.suffix.lower() in {".log", ".tmp"}
     )
+
+
+def release_hashes(z):
+    """Compare real portable packages, excluding private or unsafe paths."""
+    result = {}
+    seen = set()
+    for item in z.infolist():
+        name = item.filename
+        key = name.casefold()
+        if (
+            not name.startswith(NAME + "/")
+            or private_entry(name)
+            or key in seen
+            or "\\" in name
+            or ":" in name
+            or any(part in {"", "..", "."} or part.endswith((" ", ".")) for part in name.split("/"))
+            or key.startswith(NAME.casefold() + "/data/")
+            or (item.external_attr >> 16) & 0o170000 == 0o120000
+        ):
+            raise ValueError("压缩包包含私有、重复或异常路径")
+        seen.add(key)
+        with z.open(item) as stream:
+            result[name] = hashlib.file_digest(stream, "sha256").digest()
+    for filename in (NAME + ".exe", "LICENSE", "README.md"):
+        if NAME + "/" + filename not in result:
+            raise ValueError("缺少主程序、许可或版本说明")
+    return result
+
+
+def package_update(previous, current):
+    """Build an overlay and prove that applying it reproduces the clean new package."""
+
+    def version(z):
+        text = z.read(NAME + "/README.md").decode("utf8")
+        found = re.search(r"版本 (\d+\.\d+\.\d+)。", text)
+        if not found:
+            raise ValueError("未识别到便携包版本")
+        return found[1]
+
+    with ZipFile(previous) as old, ZipFile(current) as new:
+        before, after = release_hashes(old), release_hashes(new)
+        base, release = version(old), version(new)
+        if tuple(map(int, base.split("."))) >= tuple(map(int, release.split("."))):
+            raise ValueError("请选择更早版本的便携包")
+        if before.keys() - after.keys():
+            raise ValueError("新版有文件移除，请使用完整便携包")
+        path = current.with_name(f"BH3-OneDragon-{base}-to-{release}-Windows-x64.zip")
+        if path.resolve() in {previous.resolve(), current.resolve()} or path.is_symlink():
+            raise ValueError("增量包输出路径无效")
+        with ZipFile(path, "w", compression=ZIP_DEFLATED, compresslevel=6) as update:
+            for name in sorted(after):
+                if before.get(name) != after[name] or name == NAME + "/LICENSE":
+                    update.writestr(name, new.read(name))
+        with ZipFile(path) as patch:
+            if before | release_hashes(patch) != after:
+                raise RuntimeError("应用增量包后的文件与新版不一致")
+    print("增量包", path, hashlib.sha256(path.read_bytes()).hexdigest(), flush=True)
+    return path
 
 
 def package(stage, *, local=False, archive=False):
@@ -148,7 +214,13 @@ def main():
         "--local", action="store_true", help="仅首次部署时复制本地设置、进度和可选模型，不覆盖已有数据"
     )
     parser.add_argument("--zip", action="store_true", help="输出不含私人数据与可选模型的便携包")
+    parser.add_argument("--previous", type=Path, help="旧版完整便携包路径，同时生成经逐文件校验的增量包")
     args = parser.parse_args()
+    if args.previous and (
+        not args.previous.is_file()
+        or args.previous.resolve() == (DIST / (NAME + "-Windows-x64.zip")).resolve()
+    ):
+        parser.error("请将旧版便携包保存在当前输出路径之外")
     BUILD.mkdir(exist_ok=True)
     stage = Path(mkdtemp(dir=BUILD, prefix="staging-"))
     print("暂存目录", stage, flush=True)
@@ -156,7 +228,9 @@ def main():
     # requireAdministrator executable is copied into dist or the portable zip.
     freeze(stage / "offline", desktop=False)
     freeze(stage, desktop=True)
-    package(stage, local=args.local, archive=args.zip)
+    package(stage, local=args.local, archive=args.zip or bool(args.previous))
+    if args.previous:
+        package_update(args.previous, DIST / (NAME + "-Windows-x64.zip"))
 
 
 def freeze(stage, *, desktop):

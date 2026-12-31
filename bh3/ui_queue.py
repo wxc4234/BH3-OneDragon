@@ -6,7 +6,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QButtonGroup, QPlainTextEdit, QWidget
 
-from .config import ACTIVITY_TASKS, PRESETS, TASKS, already_done, period
+from .config import ACTIVITY_TASKS, PRESETS, REALM_CHECK, TASKS, already_done, period
 from .ui_kit import (
     BLUE,
     Meter,
@@ -169,7 +169,11 @@ class Queue(QWidget):
             if code in ACTIVITY_TASKS:
                 desc = "600 即停 · " + desc
             if code == "realm":
-                desc = c.realm_mode + " · 深层序列 · 新开局优先减负战斗。"
+                desc = (
+                    "核对减负出战位，开战前停止。"
+                    if c.realm_mode == REALM_CHECK
+                    else c.realm_mode + " · 深层序列 · 新开局优先减负战斗。"
+                )
             detail = f"{t.section} · {support}\n{desc}"
             if t.cost and code != "commission":
                 detail += "\n" + c.describe_cost(code)

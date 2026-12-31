@@ -197,7 +197,7 @@ class Profile(QWidget):
             bar.setStretch(i, factor)
         body.addLayout(bar)
         self.approach = checkbox("开场短步靠近", team.approach)
-        self.dodge = checkbox("检测红色预警并尝试闪避", team.auto_dodge)
+        self.dodge = checkbox("检测预警并尝试闪避", team.auto_dodge)
         self.info = text("", "accent")
         body.addLayout(row(self.approach, self.dodge, None, self.info, gap=20))
         self.chain = QPlainTextEdit(team.combo)
@@ -247,7 +247,7 @@ class Profile(QWidget):
             )
         else:
             self.explanation.setText(
-                "技能图标和课堂提示会影响出招顺序。可切换到「自定义」编辑循环。红色预警为画面估算，无法保证极限闪避。"
+                "技能图标和课堂提示会影响出招顺序。可切换到「自定义」编辑循环。乐土还会检测生命下降和近身蓝白冲击。闪避由画面估算。"
             )
 
     def value(self):
@@ -433,7 +433,7 @@ class Settings(Page):
         box.addLayout(grid)
         box.addWidget(
             text(
-                "请对照游戏内设置。已实测纯键盘模式，建议开启底部菜单提示。所有动作均用键盘发送，教学对话固定使用 Enter。",
+                "请对照游戏内设置，建议开启底部菜单提示。纯键盘模式用键盘出招，乐土找门时按住鼠标左键转动视角。教学对话使用 Enter。",
                 "small",
                 True,
             )
@@ -598,7 +598,7 @@ class RealmPage(Page):
         box.addLayout(bar)
         self.vita = checkbox("孑遗千星专用循环", c.realm_vita)
         self.vita.setToolTip(
-            "攒能时用武器技，能量满时长按。开环前尝试调用两位支援和助战，机甲中持续普攻。替代所选方案的基础循环。"
+            "F 高亮即按。开环前调用两位支援，按 L 开环后连续点按 J，常规按键恢复后使用武器技与必杀。"
         )
         self.vita.toggled.connect(self.sync)
         use_vita = button("套用孑遗千星", "spark")
@@ -632,7 +632,7 @@ class RealmPage(Page):
                 presets.setCurrentIndex(0)
 
         presets.activated.connect(use_preset)
-        box.addLayout(field("真我专属 · 用空格分隔", self.special))
+        box.addLayout(field("真我专属 · 滚动比较祝福名称和效果，关键词用空格分隔", self.special))
         box.addLayout(field("普通、核心与增幅 · 从左到右匹配卡片名称或描述", self.signs))
         self.fallback = checkbox("没有匹配项时，选择已识别的第一张卡片", c.realm_fallback)
         box.addWidget(self.fallback)
@@ -653,9 +653,15 @@ class RealmPage(Page):
         default = button("还原", "reload")
         default.clicked.connect(lambda: self.doors.setText(REALM_DOORS))
         box.addLayout(row(self.doors, default))
+        self.shop = checkbox("优先进菲莉丝的商店，用本局银币购买刻印", c.realm_shop)
+        box.addWidget(self.shop)
+        self.upgrade = checkbox("没有合适的可购刻印时，用剩余银币升级已有刻印", c.realm_upgrade)
+        self.upgrade.setEnabled(self.shop.isChecked())
+        self.shop.toggled.connect(self.upgrade.setEnabled)
+        box.addWidget(self.upgrade)
         box.addWidget(
             text(
-                "越靠左优先级越高，删除某个体系后不再选它。传送前会核对门前提示。遇到商店、失败或无法确认的选择时停止，不购物、不放弃当前进度。",
+                "战后尝试回中，找不到门时分段绕场。17/17 首领战后只进真我门。开启购物后商店优先，滚动比较商品，逐笔核对本局银币。不刷新，不使用水晶或账号金币。",
                 "small",
                 True,
             )
@@ -694,11 +700,14 @@ class RealmPage(Page):
         self.sync()
 
     def sync(self):
-        from .config import REALM_AUTO, REALM_NEW, REALM_RESUME, REALM_TAKEOVER
+        from .config import REALM_AUTO, REALM_CHECK, REALM_NEW, REALM_RESUME, REALM_TAKEOVER
 
         mode = self.enter.currentText()
         may_start = mode in (REALM_AUTO, REALM_NEW)
-        self.role.setEnabled(may_start and not self.vita.isChecked())
+        checking = mode == REALM_CHECK
+        self.role.setEnabled((may_start or checking) and not self.vita.isChecked())
+        self.timeout.setEnabled(not checking)
+        self.scheme.setEnabled(not checking)
         self.auto_buff.setEnabled(may_start)
         if self.vita.isChecked():
             self.role.setText("孑遗千星")
@@ -708,6 +717,7 @@ class RealmPage(Page):
                 REALM_NEW: "新开挑战",
                 REALM_RESUME: "继续挑战",
                 REALM_TAKEOVER: "接管战斗",
+                REALM_CHECK: "核对出战位",
             }[mode]
         )
         self.help.setText(
@@ -716,10 +726,11 @@ class RealmPage(Page):
                 REALM_RESUME: "自动进入深层序列，只继续已有进度。没有可继续的进度时停止。",
                 REALM_NEW: "自动进入深层序列。优先减负战斗，不可用时选普通战斗。核对出战位，沿用当前难度与支援。已有进度时停止。",
                 REALM_TAKEOVER: "只接管已在进行的深层序列，从当前楼层或刻印选择页继续。",
+                REALM_CHECK: "从减负战斗准备页或当前选角页核对 1 号位。只确认已匹配的角色，返回准备页后停止，不换人、不开战。",
             }[mode]
             + (
                 " 专用循环会优先开环和机甲普攻，沿用所选方案的靠近和闪避开关。"
-                if self.vita.isChecked()
+                if self.vita.isChecked() and not checking
                 else ""
             )
         )
@@ -734,5 +745,7 @@ class RealmPage(Page):
         c.realm_exclusive = self.special.text().strip()
         c.realm_minutes = self.timeout.value()
         c.realm_walk = self.walk.isChecked()
+        c.realm_shop = self.shop.isChecked()
+        c.realm_upgrade = self.upgrade.isChecked()
         c.realm_fallback = self.fallback.isChecked()
         c.selection["realm"] = self.scheme.currentIndex()

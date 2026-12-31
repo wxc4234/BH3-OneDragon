@@ -4,13 +4,15 @@
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import replace
 from hashlib import sha256
 
-from .config import REALM_AUTO, REALM_NEW, REALM_RESUME
+from .config import REALM_AUTO, REALM_CHECK, REALM_NEW, REALM_RESUME
 from .flow import Step, click, is_signin, stop, wait
 from .inspect import bridge, bridge_buttons, monthly
 from .realm_buffs import PAIR, BuffPlan
+from .realm_party import CAPTION, DETAILS, back_arrow, portrait_picker, ready_confirm, role_pattern, slot_one
 from .vision import normalize
 
 CONTINUE = r"^[继繼][续續]挑[战戰]$"
@@ -95,7 +97,19 @@ def entry_stop(hit):
     return stop(f"乐土入口检测到「{reason}」提示（{x}, {y} · OCR {hit.score:.0%}），保留当前位置")
 
 
+def lite_party(f):
+    """The PC lite party screen includes a permanent rules column on the right."""
+    return bool(
+        f.text(r"^.{0,2}减负战斗说明$", (565, 51, 555, 98), 0.78)
+        and f.text(r"^[>›》»▶]?出战位$", SLOT, 0.80)
+        and f.text("^支援位[12]?$", (235, 89, 375, 153), 0.78)
+        and f.text("^开始战斗$", START, 0.84)
+    )
+
+
 def hub(f):
+    if lite_party(f):
+        return False
     return bool(
         f.text("命定的歧路|装甲强化|追忆之皿", (1048, 112, 232, 461), 0.73)
         or (f.text("往世乐土|深层序列") and f.text("快速出击", QUICK))
@@ -139,7 +153,7 @@ def deep_page(f, reached=False):
 def party_page(f, reached=False):
     role = f.text(r"^(?:出战位|支援位|当前挑战角色|出战角色|支援角色|助战角色|追忆之证)[12]?$")
     banner = f.match("er_party", (0, 37, 168, 162), 0.91)
-    contextual = reached or f.text("深层序列") or (banner and f.text("追忆之证"))
+    contextual = reached or f.text("深层序列") or (banner and f.text("追忆之证")) or lite_party(f)
     return bool(contextual and (role or (banner and f.text("开始战斗|^开战$", START))))
 
 
@@ -148,11 +162,6 @@ def picker_page(f):
         f.text(PICKER, (0, 0, 1280, 231), 0.77)
         or (f.text("角色详细|角色详情", (742, 543, 538, 177)) and f.text("^确定队伍$|^选用$|^出战$", START))
     )
-
-
-def role_pattern(name):
-    name = normalize(name)
-    return r"^[孑子了]遗千星$" if name == "孑遗千星" else "^" + re.escape(name) + "$"
 
 
 def close_entrance_notice(f):
@@ -207,13 +216,26 @@ class RealmEntry:
         self.last_roster = ""
         self.role_picked = False
         self.role_confirmed = False
+        self.pc_slot = ""
+        self.pc_confirmed = ""
+        self.confirmed_at = 0.0
+
+    @property
+    def slot_proof(self):
+        return "lite:1:" + normalize(self.c.realm_expected)
 
     def commit(self, d):
         self.buffs.commit(d)
-        if d.tag == "er_role_pick":
+        if d.tag == "er_slot":
+            self.pc_slot = d.proof if d.proof == self.slot_proof else ""
+            self.pc_confirmed = ""
+        elif d.tag == "er_role_pick":
             self.role_picked = True
         elif d.tag == "er_role_ok":
             self.role_confirmed = True
+            if self.pc_slot and d.proof == self.pc_slot:
+                self.pc_confirmed = d.proof
+                self.confirmed_at = time.monotonic()
         elif d.tag == "er_role_scroll":
             self.last_roster = d.proof
 
@@ -252,6 +274,20 @@ class RealmEntry:
             return click("选择挑战页签", tab, tag="er_tab", settle=1.15)
         return None
 
+    def check_current(self, f):
+        """Limit preparation checks to the PC lite party and its portrait selector."""
+        if not normalize(self.c.realm_expected):
+            return stop("未指定出战角色，已停止核对")
+        if f.text(
+            RISK + "|继续挑战|直接结算|消耗体力|选择刻印|放弃|^取消$|^确认$|^确定$|^提示$", confidence=0.62
+        ):
+            return stop("出战位核对期间发现额外提示，保留当前位置")
+        if portrait_picker(f):
+            return self.pick_role(f)
+        if lite_party(f):
+            return self.prepare_party(f)
+        return wait("等待减负战斗准备或出战选角页，未操作其他界面")
+
     def navigate(self, f):
         if f.text(RISK, confidence=0.62):
             # Inspect every match. A high-confidence balance must never hide a second dialog.
@@ -260,6 +296,14 @@ class RealmEntry:
                     return entry_stop(hit)
             # Never fall through to progress, buffs, party selection or combat on this exception.
             return self.sortie(f) or wait("等待出击菜单切换，不重复点击")
+        # A restart in the shared PC selector must recover its parent before confirming anything.
+        if (
+            not self.collect
+            and not self.open_only
+            and self.c.realm_mode in (REALM_AUTO, REALM_NEW)
+            and (self.pc_slot or self.hits["er_picker_back"] or portrait_picker(f) or lite_party(f))
+        ):
+            return self.check_current(f)
         if notice := close_entrance_notice(f):
             return notice
         if self.collect:
@@ -327,8 +371,58 @@ class RealmEntry:
             return replace(action, proof=PAIR, note="增益 15 + 15 已核实 · " + action.note)
         return action
 
+    def prepare_lite_slot(self, f, expected):
+        # Only the player card is at the far left. No names are printed on the PC party cards.
+        slot = f.text(r"^[>›》»▶]?出战位$", (57, 108, 148, 101), 0.82)
+        start = f.text("^开始战斗$", START, 0.87)
+        if not (
+            slot
+            and start
+            and (
+                f.match("er_party", (0, 37, 168, 162), 0.91) or f.text("^追忆之证$", (0, 509, 272, 128), 0.79)
+            )
+        ):
+            return wait("等待完整的减负出战位、追忆之证和开战按钮")
+        if f.text(ROLE_GUARD + "|未选择|请选择|更换角色|选择角色", (6, 176, 214, 363), 0.7):
+            return stop("出战位为空或角色不可用，未开战")
+        if self.pc_confirmed:
+            if (
+                self.pc_confirmed != self.slot_proof
+                or self.pc_slot != self.pc_confirmed
+                or time.monotonic() - self.confirmed_at > 12
+            ):
+                return stop("出战角色已变化或核对已过期，未开战")
+            if not f.color(START, (225, 134, 28), (255, 251, 167), 2700):
+                return wait("已核实 1 号位，等待开始战斗按钮点亮")
+            if self.c.realm_mode == REALM_CHECK:
+                return Step(
+                    "done",
+                    f"已核实减负出战位 · 1 号位 {expected} · 停在开战前",
+                    tag="er_checked",
+                    proof=self.slot_proof,
+                )
+            return replace(
+                click(
+                    f"已复核减负出战位 · 1 号位 {expected}，开始深层序列", start, tag="er_start", settle=2.6
+                ),
+                proof=self.slot_proof,
+            )
+        if self.hits["er_slot"] or self.role_confirmed:
+            return wait("等待切换至选角页，未重复点击出战位")
+        return replace(
+            click(
+                "打开减负战斗出战位，核对" + expected,
+                (slot.xy[0], slot.xy[1] + 236),
+                tag="er_slot",
+                settle=1.15,
+            ),
+            proof=self.slot_proof,
+        )
+
     def prepare_party(self, f):
         expected = normalize(self.c.realm_expected)
+        if lite_party(f):
+            return self.prepare_lite_slot(f, expected)
         if f.text("未选择出战女武神|请先选择出战角色|未选择出战角色", (289, 163, 728, 294)):
             if self.hits["er_no_role"]:
                 return wait("等待缺少出战角色提示关闭")
@@ -363,12 +457,44 @@ class RealmEntry:
             return click("打开乐土出战位，查找" + expected, point, tag="er_slot", settle=1.15)
         return wait("未核实指定的乐土角色，未开启挑战")
 
+    def pick_portrait(self, f, expected):
+        if f.text(ROLE_GUARD + "|支援角色选择|选择支援|队伍预设|确定更换|保存编队|预设队伍", confidence=0.67):
+            return stop("选角页存在锁定、支援或预设提示，未确认队伍")
+        if not slot_one(f, expected):
+            return wait("等待核实当前 1 号位 · " + expected + "，不按头像顺序猜测角色")
+        button = ready_confirm(f)
+        if not button:
+            return wait("等待确定队伍按钮点亮")
+        if not self.pc_slot:
+            if self.hits["er_picker_back"] or self.hits["er_slot"]:
+                return wait("等待返回乐土减负准备，未确认其他模式的队伍")
+            if arrow := back_arrow(f):
+                return replace(
+                    click("从选角页返回，核对是否为乐土减负战斗", arrow, tag="er_picker_back", settle=1.2),
+                    proof="back:1:" + expected,
+                )
+            return wait("已识别 1 号位，等待选角页的返回箭头")
+        if self.pc_slot != self.slot_proof:
+            return stop("指定角色发生变化，未确认队伍")
+        return replace(
+            click(f"已核实 1 号位 · {expected}，确定队伍", button, tag="er_role_ok", settle=1.25),
+            proof=self.slot_proof,
+        )
+
     def pick_role(self, f):
         expected = normalize(self.c.realm_expected)
         if self.role_confirmed:
             return wait("等待返回出战准备页，复核指定角色")
         if f.text("确认消耗|确认替换|更换装备|购买|角色解锁|解锁装甲|使用体验|队伍预设|保存队伍|覆盖"):
             return stop("乐土选角出现额外确认，未修改装备或存档")
+        if portrait_picker(f):
+            return self.pick_portrait(f, expected)
+        if (
+            self.pc_slot
+            or f.text("角色详情|角色详细", DETAILS)
+            or f.text(role_pattern(expected, numbered=True), CAPTION)
+        ):
+            return wait("等待选角页完整加载，未点击角色名")
         pattern = role_pattern(expected)
         names = [
             w

@@ -32,6 +32,7 @@ from .config import (
     ACTIVITY_TASKS,
     MIRAGE_TYPES,
     REALM_AUTO,
+    REALM_CHECK,
     REALM_NEW,
     REALM_TAKEOVER,
     TASKS,
@@ -76,6 +77,8 @@ def start_instructions(plan, config=None):
     if plan == ["realm_open"]:
         return "自动进入出击 → 挑战 → 往世乐土 → 深层序列。停在关卡、准备或已有进度界面，不继续挑战、不开战。"
     if plan == ["realm"]:
+        if config is not None and config.realm_mode == REALM_CHECK:
+            return "请保留乐土减负战斗准备或当前选角页。助手只核对现有出战位，不登录、不换人、不开战。"
         if config is not None and config.realm_mode == REALM_TAKEOVER:
             return "只接管已在进行的深层序列，按策略选刻印和战斗。"
         return "助手会从舰桥自动进入往世乐土的深层序列。已在关内时从当前层继续。结算时停止，不进入浅层序列。"
@@ -112,6 +115,9 @@ def plan_details(c, plan):
         task = TASKS[code]
         if task.cost:
             costs.append(f"• {task.title}   {c.describe_cost(code)}")
+        if code == "realm" and c.realm_mode == REALM_CHECK:
+            costs.append("• 核对出战位 · " + c.realm_expected + "。仅确认匹配的 1 号位，回到减负准备页即停。")
+            continue
         if task.combat:
             team = c.teams[c.selection[code]]
             pos = TEAM_POS[team.position]
@@ -124,6 +130,9 @@ def plan_details(c, plan):
                     + str(c.realm_minutes)
                     + " 分钟"
                 )
+                if c.realm_shop:
+                    shopping = "购买和升级刻印" if c.realm_upgrade else "购买刻印"
+                    costs.append(f"关内商店会用本局银币{shopping}，逐笔核对余额。不使用水晶或账号金币。")
                 if c.realm_mode in (REALM_AUTO, REALM_NEW):
                     saved = (
                         "优先续打，有进度时沿用原角色。"
@@ -172,7 +181,8 @@ class Confirm(QDialog):
         )
         view, info = scroller()
         body.addWidget(view, 1)
-        info.addWidget(text(launch_summary(config), "body", True))
+        if plan != ["realm"] or config.realm_mode != REALM_CHECK:
+            info.addWidget(text(launch_summary(config), "body", True))
         info.addWidget(text(start_instructions(plan, config), "notice", True))
         info.addWidget(text("  →  ".join(TASKS[k].title for k in plan), "body", True))
         if single:
@@ -237,6 +247,7 @@ class Work(QThread):
                         self.success = True
                     return
                 runner = Runner(self.config, self.flags, self.message.emit, directory=self.directory)
+                runner.realm_here = self.mode == "realm_here"
                 runner.bound = self.bound.emit
                 runner.scanned = self.scanned.emit
                 self.success = runner.run(self.plan)
@@ -533,7 +544,14 @@ class Window(QMainWindow):
             self.hud = None
         self.worker = None
         self.controls_enabled(True)
-        opened = worker.plan == ["realm_open"] and worker.success and not worker.problem
+        opened = (
+            (
+                worker.plan == ["realm_open"]
+                or (worker.plan == ["realm"] and worker.config.realm_mode == REALM_CHECK)
+            )
+            and worker.success
+            and not worker.problem
+        )
         if opened:
             # The level screen is the requested result. Don't cover it with our control panel.
             self.navigate(self.stack.indexOf(self.realm))
@@ -639,6 +657,33 @@ def render(win, target):
     save(preview, "-hud")
     preview.close()
     win.close()
+
+
+def run_current_realm(*, takeover=False):
+    """Explicit one-run command. No login, game launch, UI settings writes or automatic restart."""
+    config = Config.load()
+    config.launch = False
+    config.realm_mode = REALM_TAKEOVER if takeover else REALM_NEW
+    config.validate_plan(["realm"])
+    app = setup_app()
+    app.setQuitOnLastWindowClosed(False)
+    owner = QWidget()
+    worker = Work(config, ["realm"], DATA, "realm_here", owner)
+    hud = GameHud(owner, config, worker.plan, worker.flags)
+    worker.message.connect(hud.report, Qt.ConnectionType.QueuedConnection)
+    worker.bound.connect(hud.bind, Qt.ConnectionType.QueuedConnection)
+    worker.scanned.connect(hud.scanned, Qt.ConnectionType.QueuedConnection)
+    worker.finished.connect(app.quit, Qt.ConnectionType.QueuedConnection)
+    worker.start()
+    try:
+        app.exec()
+    finally:
+        worker.flags.stop.set()
+        worker.wait()
+        hud.finish()
+    if worker.problem:
+        raise RuntimeError(worker.problem)
+    return 0 if worker.success else 2
 
 
 def show(target: Path | None = None):

@@ -40,3 +40,40 @@ def test_bad_digest_blocks_entire_batch(tmp_path):
 def test_invalid_asset_names(path):
     with pytest.raises(ValueError):
         checked_path(path)
+
+
+def test_windows_update_reconstructs_release_and_excludes_local_state(tmp_path):
+    from tools.build import NAME, package_update, private_entry
+
+    def make(version, extra=()):
+        path = tmp_path / (version + ".zip")
+        with ZipFile(path, "w") as z:
+            z.writestr(NAME + "/README.md", f"版本 {version}。")
+            z.writestr(NAME + "/" + NAME + ".exe", version)
+            z.writestr(NAME + "/LICENSE", "MITNC-1.0")
+            z.writestr(NAME + "/_internal/engine.dll", "same")
+            for n in extra:
+                z.writestr(NAME + "/" + n, "extra")
+        return path
+
+    old = make("0.7.2")
+    new = make("0.7.3", ("docs/更新说明.md",))
+    with ZipFile(package_update(old, new)) as z:
+        assert set(z.namelist()) == {
+            NAME + "/" + p for p in ("README.md", "LICENSE", NAME + ".exe", "docs/更新说明.md")
+        }
+        assert z.read(NAME + "/" + NAME + ".exe") == b"0.7.3"
+    assert private_entry(NAME + "/realm_shop_visit.json")
+    for private in (
+        "data/realm_shop_visit.json",
+        "DATA/test.bin",
+        "../data/a",
+        "old.log",
+        "models/elysian.onnx",
+    ):
+        with pytest.raises(ValueError, match="私有"):
+            package_update(old, make("0.7.4", (private,)))
+    with pytest.raises(ValueError, match="移除"):
+        package_update(new, make("0.7.4"))
+    with pytest.raises(ValueError, match="更早"):
+        package_update(new, old)

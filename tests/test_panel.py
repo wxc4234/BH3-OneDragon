@@ -286,3 +286,15 @@ def test_realm_saved_buff_status_is_local_and_validated(win):
     assert not win.value().realm_auto_buff
     page.vita_preset()
     assert win.value().realm_auto_buff
+
+
+def test_realm_upgrades_are_explicit_and_bound_to_shop(win):
+    page = win.realm
+    assert page.shop.isChecked() and page.upgrade.isEnabled() and page.upgrade.isChecked()
+    assert "购买和升级刻印" in plan_details(win.value(), ["realm"])
+    page.upgrade.click()
+    assert not win.value().realm_upgrade and "购买和升级刻印" not in plan_details(win.value(), ["realm"])
+    page.shop.click()
+    assert not page.upgrade.isEnabled() and not win.value().realm_shop
+    page.shop.click()
+    assert page.upgrade.isEnabled() and not page.upgrade.isChecked()

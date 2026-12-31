@@ -316,7 +316,7 @@ class Camera:
         if not ok:
             raise Interrupted("无法截图，请检查游戏窗口或切换截图方式")
         if not only_client:
-            self.win.check(self.bounds)
+            self.win.check(self.bounds, grid=preview)
         arr = self.array
         if self.w != 1280:
             arr = canonical(arr)
@@ -407,6 +407,20 @@ class Controls:
         else:
             self.held.discard(vk)
 
+    def turn_view(self, dx, *, unlock=False):
+        """Pan inside the empty centre of a verified Realm field, away from HUD buttons."""
+        if type(dx) is not int or not 22 <= abs(dx) <= 225:
+            raise Interrupted("乐土镜头拖动距离越界")
+        self.win.check(self.bounds, grid=True)
+        try:
+            if unlock:
+                self.key("LALT", True)
+                self.wait(90)
+            self.click((640, 378), hold=205 if abs(dx) > 140 else 135, end=(640 + dx, 378))
+        finally:
+            # release() lifts the mouse before Alt even on a focus change or F9.
+            self.release()
+
     def realm_reward(self, point):
         # In the PC realm lobby Alt temporarily unlocks the cursor. No other key is sent.
         if not (838 <= point[0] < 1280 and 0 <= point[1] < 246):
@@ -439,7 +453,7 @@ class Controls:
             raise Interrupted("目标位置被遮挡或无法移动鼠标")
         return x, y
 
-    def click(self, point: Point, hold=65, end: Point | None = None):
+    def click(self, point: Point, hold=65, end: Point | None = None, rest=0):
         x, y = self.move(point)
         self.wait(45)
         cursor = POINT()
@@ -459,6 +473,8 @@ class Controls:
                 for i in range(1, 21):
                     self.move(tuple(round(a + (b - a) * i / 20) for a, b in zip(point, end)))
                     self.wait(hold / 20)
+                if rest:
+                    self.wait(rest)  # Let a scrollable list stop before releasing the mouse.
             else:
                 self.wait(hold)
         finally:

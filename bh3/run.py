@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .battle import HudReader, Rotation, Tutorial, lesson_speech, white_panel
-from .config import ACTIVITY_GOAL, ACTIVITY_TASKS, TASKS, Config, load_records, period, save_json
+from .config import ACTIVITY_GOAL, ACTIVITY_TASKS, REALM_CHECK, TASKS, Config, load_records, period, save_json
 from .flow import Mission, Step
 from .inspect import blocked, bridge, identify, login_state
 from .paths import DATA
@@ -78,7 +78,7 @@ class Gate:
         self.actions = Counter()
 
     def consider(self, d: Step):
-        if d.op not in {"click", "mark", "return", "done", "battle", "walk", "key"}:
+        if d.op not in {"click", "mark", "return", "done", "battle", "walk", "look", "key"}:
             self.previous = None
             return False
         if self.previous is None or not self.previous.corroborates(d):
@@ -106,6 +106,7 @@ class Runner:
         self.code = ""
         self.window = None
         self.cold_start = False
+        self.realm_here = False
         self.bound = self.scanned = None
         self.last_scan = -1.0
         self.first_frame = None
@@ -249,10 +250,12 @@ class Runner:
         self.window.check(self.camera.bounds, grid=True)
         if self.code == "realm_reward" and d.tag == "er_week":
             self.controls.realm_reward(d.point)
+        elif self.code == "realm" and d.end and (d.tag.startswith(("er_bless_", "er_shop_"))):
+            self.controls.click(d.point, d.hold, d.end, 160)
         else:
             self.controls.click(d.point, d.hold, d.end)
 
-    def walk(self, forward, right):
+    def walk(self, forward, right, *, settle=0.36, watch=None):
         holds = {
             "forward" if forward >= 0 else "back": abs(forward),
             "right" if right >= 0 else "left": abs(right),
@@ -262,6 +265,7 @@ class Runner:
                 if ms:
                     self.controls.key(self.conf.keys[action], True)
             start = time.monotonic()
+            next_watch = start + 0.15
             while any(holds.values()):
                 remains = min(ms for ms in holds.values() if ms) - (time.monotonic() - start) * 1000
                 self.controls.wait(max(1, min(18, remains)))
@@ -274,9 +278,13 @@ class Runner:
                     live = Frame(self.camera.read())
                     if not live.match("pause", (0, 0, 153, 113), 0.78) or white_panel(live):
                         break
+                    if watch and time.monotonic() >= next_watch:
+                        if watch(live):
+                            break
+                        next_watch = time.monotonic() + 0.16
         finally:
             self.controls.release()
-        self.delay(0.36)
+        self.delay(settle)
 
     def leave_classroom(self, moves):
         self.log("已出现教学结束指引，停止出招，定位蓝圈")
@@ -786,6 +794,15 @@ class Runner:
                 return True
             if not admin():
                 raise Interrupted("当前没有管理员权限，请从开始菜单启动管理员版助手")
+            check_party = plan == ["realm"] and self.conf.realm_mode == REALM_CHECK
+            if self.realm_here and plan != ["realm"]:
+                raise Interrupted("仅允许单独执行当前乐土挑战")
+            if self.realm_here or check_party:
+                self.conf = replace(self.conf, launch=False)
+            if check_party:
+                self.log("核对减负出战位 · 不登录、不换人、不开战", "starting")
+            elif self.realm_here:
+                self.log("仅运行当前乐土深层序列 · " + self.conf.realm_mode + " · 不登录、不重开", "starting")
             self.records = load_records(self.directory)
             monitor = threading.Thread(target=self.switches.monitor, daemon=True)
             monitor.start()
@@ -800,7 +817,8 @@ class Runner:
                 self.camera = cam
                 self.controls = Controls(self.window, cam.bounds, self.switches.check)
                 self.log(f"已绑定崩坏3 · {cam.w} × {cam.h} · {self.conf.layout}")
-                self.enter_if_needed(plan[0])
+                if not check_party and not self.realm_here:
+                    self.enter_if_needed(plan[0])
                 self.in_queue = len(plan) > 1
                 for self.code in plan:
                     self.log("开始", "running")

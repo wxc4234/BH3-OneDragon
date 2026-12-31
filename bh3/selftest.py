@@ -125,6 +125,90 @@ def check():
         if action.tag != expected or action.point != pos:
             raise RuntimeError("两项 15 负荷增益或减负战斗自检失败")
         setup.commit(action)
+    prepared = dark.img.copy()
+    prepared[643:692, 1021:1242] = (66, 177, 253)
+    party = Frame(
+        prepared,
+        words=[
+            Hit("减负战斗说明", (626, 92, 200, 33)),
+            Hit("出战位", (89, 148, 77, 34)),
+            Hit("支援位", (269, 148, 79, 34)),
+            Hit("追忆之证", (38, 564, 122, 30)),
+            Hit("减负传送至商店层", (670, 275, 380, 24)),
+            Hit("开始战斗", (1058, 649, 141, 46)),
+        ],
+    )
+    selector = Frame(
+        prepared,
+        words=[
+            Hit("快速编队", (412, 22, 101, 36)),
+            Hit("上线时间排序", (152, 650, 126, 34)),
+            Hit("1孑遗千星", (832, 579, 122, 38)),
+            Hit("角色详情", (904, 648, 99, 33)),
+            Hit("确定队伍", (1117, 648, 98, 34)),
+        ],
+    )
+    for screen, tag in [(party, "er_slot"), (selector, "er_role_ok"), (party, "er_start")]:
+        step = setup.decide(screen)
+        if step.tag != tag or step.proof != "lite:1:孑遗千星":
+            raise RuntimeError("减负说明与出战角色核对失败")
+        setup.commit(step)
+    shop = Frame(prepared, words=[*party.words, Hit("购买刻印", (729, 258, 115, 31))])
+    if setup.decide(shop).op != "stop":
+        raise RuntimeError("乐土商店保护失效")
+    store = np.zeros_like(dark.img)
+    store[646:696, 1012:1240] = (75, 225, 255)
+    for y in (95, 217):
+        store[y : y + 2, 368:1200] = (132, 206, 248)
+    shop_words = [
+        Hit("返回", (45, 15, 80, 35)),
+        Hit("购买刻印", (32, 90, 125, 30)),
+        Hit("升级刻印", (34, 175, 118, 28)),
+        Hit("购买刻印", (1100, 655, 120, 34)),
+        Hit("普通", (1180, 109, 54, 20)),
+        Hit("银币刻印", (425, 110, 102, 20)),
+        Hit("元素穿透", (435, 154, 103, 20)),
+        Hit("200", (1180, 175, 56, 20)),
+    ]
+    purchase = Mission("realm", config)
+    for amount, expected in (
+        ("200", "er_shop_top"),
+        ("200", "er_shop_scroll"),
+        ("200", "er_shop_rank"),
+        ("200", "er_shop_select"),
+        ("200", "er_shop_buy"),
+        ("0", "er_shop_paid"),
+        ("0", "er_shop_back"),
+    ):
+        page = Frame(store, words=[*shop_words, Hit(amount, (1196, 16, 44, 26))])
+        action = purchase.decide(page)
+        if action.tag != expected:
+            raise RuntimeError("乐土关内银币购买复核失败")
+        purchase.commit(action)
+        if expected == "er_shop_buy" and purchase.decide(page).op != "wait":
+            raise RuntimeError("乐土关内重复扣款保护失败")
+    upgrade = Mission("realm", config)
+    shop_words[3] = Hit("升级刻印", (1100, 655, 120, 34))
+    shop_words[-1] = Hit("76", (1198, 175, 36, 20))
+    for amount, expected in (
+        ("76", "er_shop_resume"),
+        ("76", "er_shop_top"),
+        ("76", "er_shop_scroll"),
+        ("76", "er_shop_rank"),
+        ("76", "er_shop_select"),
+        ("76", "er_shop_upgrade"),
+        ("0", "er_shop_upgraded"),
+        ("0", "er_shop_back"),
+    ):
+        page = Frame(store, words=[*shop_words, Hit(amount, (1196, 16, 44, 26))])
+        action = upgrade.decide(page)
+        if action.tag != expected:
+            raise RuntimeError("乐土关内升级刻印复核失败")
+        upgrade.commit(action)
+        if expected == "er_shop_upgrade" and upgrade.decide(page).op != "wait":
+            raise RuntimeError("乐土升级重复扣款保护失败")
+    if upgrade.realm.silver != 76 or upgrade.realm.upgrades != 1 or upgrade.realm.signets:
+        raise RuntimeError("乐土升级统计错误")
     if Mission("realm", config).decide(shallow).op != "stop":
         raise RuntimeError("浅层入口保护失效")
     extra = "可选传送门模型未安装"
@@ -132,4 +216,4 @@ def check():
         if detect(dark):
             raise RuntimeError("空白画面出现传送门误识别")
         extra = "乐土传送门模型校验与推理通过"
-    return f"离线自检通过 · {len(files)} 张模板 · 中文 OCR · {len(TASKS)} 项任务 · 登录与扫码保护通过 · 600 即停与单笔委托通过 · 深层序列入口、15 + 15 和减负战斗通过 · 空白帧无点击 · 购买保护通过 · {extra}"
+    return f"离线自检通过 · {len(files)} 张模板 · 中文 OCR · {len(TASKS)} 项任务 · 登录与扫码保护通过 · 600 即停与单笔委托通过 · 深层序列入口、15 + 15 和减负战斗通过 · 出战位、银币购买和升级刻印复核通过 · 空白帧无点击 · 购买保护通过 · {extra}"
