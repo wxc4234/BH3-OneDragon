@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Configuration forms. The widgets only edit a draft until the user saves or starts."""
 
 from __future__ import annotations

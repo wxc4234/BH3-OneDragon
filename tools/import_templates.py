@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Import the reviewed subset of Maa_bbb's recognition templates, never executable code."""
 
 import hashlib

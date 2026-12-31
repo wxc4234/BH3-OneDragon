@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Open-world adventure tasks. One transaction ends at the bridge for a fresh BP check."""
 
 from __future__ import annotations

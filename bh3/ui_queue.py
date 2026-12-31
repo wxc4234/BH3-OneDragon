@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Task ordering, filters and the session status panel."""
 
 from __future__ import annotations

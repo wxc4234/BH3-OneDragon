@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Copy an optional, independently licensed ONNX model for local use only."""
 
 import sys

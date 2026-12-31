@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Open-world task replays. All clicks and reads are in memory."""
 
 import json

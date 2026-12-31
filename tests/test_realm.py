@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """No game connection. Synthetic screens plus optional upstream sample and local ONNX."""
 
 from pathlib import Path

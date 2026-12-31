@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Windows desktop panel. Worker threads own game I/O. The main thread owns Qt widgets."""
 
 from __future__ import annotations

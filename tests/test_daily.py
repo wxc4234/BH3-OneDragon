@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import pytest
 
 from bh3.config import TASKS, Config

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Battle HUD evidence, interruptible action sequences and priority reactions.
 
 One tick can start at most one hold. The caller checks a fresh frame between ticks.

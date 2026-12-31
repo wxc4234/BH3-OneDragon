@@ -18,7 +18,9 @@ py -3.12 -m venv .venv
 
 第三步从 Maa_bbb 固定提交和 OneDragon-Env 的 PP-OCRv6 发布包下载识别资源。仅写入逐项通过 SHA-256 校验的 148 张模板、两个 OCR 模型和一本字典。已经备好资源时可离线运行。也可以指定本地资源 `tools\prepare_assets.py --maa 上游源码目录或ZIP --ocr ppocrv6.zip`。可选乐土模型单独安装，见[资源说明](docs/资源说明.md)。
 
-源码采用 [MIT 许可](LICENSE)。依赖库和识别资源各自适用原许可。项目与游戏官方无隶属关系，不附游戏程序、个人设置或账号数据。
+本项目的原创代码和文档采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)，使用[原版条款](https://github.com/MITNC/mitnc/blob/main/versions/MITNC-1.0/LICENSE)。源码公开，许可包含特定主体限制，不属于 OSI 定义的开源许可。第 2 条对 Anthropic、其关联方及为其利益运行的 Claude 等系统保留权利，涵盖访问、抓取、训练与评测。独立用户自用工具的范围见第 2(c) 条。此声明不构成技术访问控制。
+
+依赖库和识别资源各自适用原许可。项目与游戏官方无隶属关系，不附游戏程序、个人设置或账号数据。
 
 ## 快速使用
 

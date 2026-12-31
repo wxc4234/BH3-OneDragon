@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 from hashlib import sha256
 from zipfile import ZipFile
 

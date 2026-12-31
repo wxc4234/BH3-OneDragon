@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Elysian Realm. Read UI evidence, plan one action and commit only after successful input."""
 
 from __future__ import annotations

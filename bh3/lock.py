@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """No input is allowed if another queue owns this Windows session."""
 
 import ctypes

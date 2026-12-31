@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Queue runner shared by the desktop panel and the standalone CLI."""
 
 from __future__ import annotations

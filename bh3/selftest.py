@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Offline integrity and smoke checks. No connection to the game."""
 
 import json

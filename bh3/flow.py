@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Deterministic menu workflows. A decision describes one action, never a blind macro."""
 
 from __future__ import annotations

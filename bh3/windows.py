@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Win32 frontend. Foreground-only, no hooks, game memory, driver or background input."""
 
 from __future__ import annotations

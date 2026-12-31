@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Evidence for the daily training counter. Never infer it from the reward thresholds."""
 
 from __future__ import annotations

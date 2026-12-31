@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Optional local inference for the 25-class Elysian Realm detector."""
 
 from __future__ import annotations

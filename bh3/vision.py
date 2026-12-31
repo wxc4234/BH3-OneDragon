@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Local PP-OCRv6 inference and icon matching. All geometry uses the 1280 x 720 client area."""
 
 import re

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Restore only hash-pinned recognition assets, never execute downloaded code."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Scripted frame streams exercise real controllers without touching a game or the desktop."""
 
 from __future__ import annotations

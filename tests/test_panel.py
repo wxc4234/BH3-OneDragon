@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Offscreen Qt tests use isolated temporary directories, no desktop input or elevation."""
 
 from __future__ import annotations

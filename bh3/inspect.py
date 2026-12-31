@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read-only diagnostics. No input calls, game images or raw OCR text in the report."""
 
 import time

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Desktop entry. Opening the panel never initiates a run."""
 
 from __future__ import annotations

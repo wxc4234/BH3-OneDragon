@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Daily goal invariants, exercised without opening a game or sending desktop input."""
 
 from datetime import datetime, timedelta, timezone

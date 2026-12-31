@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """A short battle tick alternates with slower OCR checks for floor and choice changes."""
 
 from __future__ import annotations

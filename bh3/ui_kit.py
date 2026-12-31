@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Shared Qt components for the desktop panel. No game I/O."""
 
 from __future__ import annotations

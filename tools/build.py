@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build outside the user's release folder. Copy only after offline checks have passed."""
 
 from __future__ import annotations

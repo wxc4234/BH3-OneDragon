@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Camera-relative guidance used only after the classroom displays its exit instruction."""
 
 from dataclasses import dataclass
