@@ -88,6 +88,8 @@ is_window = api(u, "IsWindow", BOOL, PTR)
 visible = api(u, "IsWindowVisible", BOOL, PTR)
 minimized = api(u, "IsIconic", BOOL, PTR)
 foreground = api(u, "GetForegroundWindow", PTR)
+set_foreground = api(u, "SetForegroundWindow", BOOL, PTR)
+show_async = api(u, "ShowWindowAsync", BOOL, PTR, INT)
 get_class = api(u, "GetClassNameW", INT, PTR, w.LPWSTR, INT)
 get_title = api(u, "GetWindowTextW", INT, PTR, w.LPWSTR, INT)
 get_pid = api(u, "GetWindowThreadProcessId", DWORD, PTR, P(DWORD))
@@ -121,6 +123,48 @@ class Interrupted(RuntimeError):
 
 class NotReady(Interrupted):
     pass
+
+
+class MissingWindow(NotReady):
+    """No verified Unity window. Only this state permits checking for a cold start."""
+
+
+class ProcessEntry(c.Structure):
+    _fields_ = [
+        ("size", DWORD),
+        ("usage", DWORD),
+        ("pid", DWORD),
+        ("heap", c.c_size_t),
+        ("module", DWORD),
+        ("threads", DWORD),
+        ("parent", DWORD),
+        ("priority", LONG),
+        ("flags", DWORD),
+        ("exe", w.WCHAR * 260),
+    ]
+
+
+def game_running():
+    """Check executable names even while Unity is loading or its window is hidden."""
+    snapshot = api(kernel, "CreateToolhelp32Snapshot", PTR, DWORD, DWORD)
+    first = api(kernel, "Process32FirstW", BOOL, PTR, P(ProcessEntry))
+    next_entry = api(kernel, "Process32NextW", BOOL, PTR, P(ProcessEntry))
+    handle = snapshot(2, 0)  # TH32CS_SNAPPROCESS
+    if handle in (None, PTR(-1).value):
+        raise NotReady("无法核实游戏是否运行，为避免重复启动，请手动打开游戏")
+    try:
+        entry = ProcessEntry()
+        entry.size = c.sizeof(entry)
+        ok = first(handle, c.byref(entry))
+        while ok:
+            if entry.exe.casefold() == "bh3.exe":
+                return True
+            ok = next_entry(handle, c.byref(entry))
+        if c.get_last_error() != 18:  # ERROR_NO_MORE_FILES
+            raise NotReady("无法核实游戏是否运行，为避免重复启动，请手动打开游戏")
+        return False
+    finally:
+        close_handle(handle)
 
 
 def key_down(vk: int) -> bool:
@@ -168,10 +212,21 @@ class Window:
                             results.append(cls(hwnd, pid))
             return True
 
-        enum_windows(check, 0)
-        if len(results) != 1:
-            raise NotReady("未找到唯一的 BH3.exe 游戏窗口，请在启动器打开崩坏3，检查窗口与权限")
+        if not enum_windows(check, 0):
+            raise NotReady("无法枚举游戏窗口，请检查窗口与权限")
+        if not results:
+            raise MissingWindow("未发现崩坏3游戏窗口")
+        if len(results) > 1:
+            raise Interrupted("检测到多个崩坏3游戏窗口，请仅保留一个再开始")
         return results[0]
+
+    def activate(self):
+        """Ask Windows for focus once at task start. Never bypass a denied foreground request."""
+        if is_window(self.hwnd) and pid_of(self.hwnd) == self.pid and is_bh3(self.pid):
+            if minimized(self.hwnd):
+                show_async(self.hwnd, 9)  # SW_RESTORE
+            if foreground() != self.hwnd:
+                set_foreground(self.hwnd)
 
     def geometry(self):
         if not is_window(self.hwnd) or pid_of(self.hwnd) != self.pid:

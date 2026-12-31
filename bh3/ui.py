@@ -3,10 +3,7 @@
 
 from __future__ import annotations
 
-import ctypes
 import os
-import subprocess
-import sys
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
@@ -32,8 +29,9 @@ from PySide6.QtWidgets import (
 from . import VERSION
 from .config import ACTIVITY_GOAL, ACTIVITY_TASKS, MIRAGE_TYPES, TASKS, TEAM_POS, Config, load_records, period
 from .lock import single_instance
-from .paths import DATA, FROZEN, RES, ROOT
-from .run import Runner, Switches, admin
+from .paths import DATA, RES
+from .run import Runner, Switches
+from .startup import admin, detect_game
 from .ui_kit import button, layout, line, row, scroller, style, text, vector
 from .ui_pages import AdventurePage, Combat, Guild, History, RealmPage, Settings
 from .ui_queue import VERIFIED, Queue
@@ -47,26 +45,6 @@ NAV = [
     ("options", "游戏设置", "配置游戏路径、截图方式和战斗按键"),
     ("time", "运行记录", "查看每一步操作和未完成的原因"),
 ]
-
-
-def elevate():
-    """Relaunch the panel only. No run arguments are forwarded to an elevated process."""
-    exe = Path(sys.executable)
-    args = ""
-    if not FROZEN:
-        exe = exe.with_name("pythonw.exe")
-        args = subprocess.list2cmdline(["-E", "-s", "-X", "utf8", str(ROOT / "app.py")])
-    shell = ctypes.windll.shell32.ShellExecuteW
-    shell.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_wchar_p,
-        ctypes.c_wchar_p,
-        ctypes.c_wchar_p,
-        ctypes.c_wchar_p,
-        ctypes.c_int,
-    ]
-    shell.restype = ctypes.c_ssize_t
-    return shell(None, "runas", str(exe), args, str(ROOT), 1) > 32
 
 
 def question(parent, title, message, go="确定", back="取消"):
@@ -92,7 +70,15 @@ def start_instructions(plan):
         return "请先停在编队或战斗准备页。助手会选用已有预设，停在开战按钮前。"
     if plan == ["practice"]:
         return "从舰桥进入战术课堂，使用已通关的基础教学 1。仅在核实试用与 0 体力后开战。"
-    return "请从舰桥开始。若需扫码，请在游戏中完成登录后再等待助手继续。"
+    return "将从舰桥开始。如出现小米渠道登录页，请本人扫码，登录后自动继续。"
+
+
+def launch_summary(c):
+    if not c.launch:
+        return "已关闭自动启动，请先打开崩坏3并切到游戏。"
+    if not c.game_exe:
+        return "未检测到唯一客户端。请先打开游戏，或在「游戏设置」选择 BH3.exe。"
+    return "优先连接已运行的崩坏3。未运行时将启动下方程序，请确认路径可信。\n" + c.game_exe
 
 
 def plan_details(c, plan):
@@ -133,8 +119,6 @@ def plan_details(c, plan):
             costs.append(f"• {task.title}   {team.name} · {extra} · {style_name}")
     if "commission" in plan and c.first_commission and c.refill and c.refill_max:
         costs.append("金币不限额。例：最大购买 99 个崩坏碎片会扣 693,000 游戏金币。")
-    if c.launch:
-        costs.append("未发现游戏窗口时，会按「游戏设置」中的路径尝试启动 BH3.exe。")
     return "\n".join(costs)
 
 
@@ -156,6 +140,7 @@ class Confirm(QDialog):
         )
         view, info = scroller()
         body.addWidget(view, 1)
+        info.addWidget(text(launch_summary(config), "body", True))
         info.addWidget(text(start_instructions(plan), "notice", True))
         info.addWidget(text("  →  ".join(TASKS[k].title for k in plan), "body", True))
         if single:
@@ -181,7 +166,7 @@ class Confirm(QDialog):
         close.clicked.connect(self.reject)
         self.go.clicked.connect(self.accept)
         body.addWidget(line())
-        body.addLayout(row(text("确认后面板最小化，5 秒后开始", "caption"), None, close, self.go))
+        body.addLayout(row(text("确认后连接游戏，至少 5 秒后操作", "caption"), None, close, self.go))
 
 
 class Work(QThread):
@@ -266,15 +251,11 @@ class Window(QMainWindow):
             self.nav.addButton(b, i)
             nav.addWidget(b)
         nav.addStretch()
-        self.authorize = button(
-            "管理权限已开启" if self.privileged else "以管理员身份打开", "shield", "admin", "#c2dcff"
-        )
-        if self.privileged:
-            self.authorize.setEnabled(False)
-            self.authorize.setCursor(Qt.CursorShape.ArrowCursor)
-        else:
-            self.authorize.clicked.connect(self.relaunch)
-        nav.addWidget(self.authorize)
+        caption = "离线预览" if preview else "管理权限已开启" if self.privileged else "普通权限 · 只读"
+        privilege = button(caption, "shield", "admin", "#c2dcff")
+        privilege.setEnabled(False)
+        privilege.setCursor(Qt.CursorShape.ArrowCursor)
+        nav.addWidget(privilege)
         nav.addSpacing(10)
         nav.addWidget(line())
         nav.addSpacing(6)
@@ -404,25 +385,6 @@ class Window(QMainWindow):
             QMessageBox.warning(self, "请检查设置", str(e))
             return False
 
-    def relaunch(self):
-        if self.preview or self.worker or self.privileged:
-            return
-        if not self.save():
-            return
-        if not question(
-            self,
-            "需要管理权限",
-            "本机崩坏3需要相同权限才能接收输入。请在 Windows 弹窗中确认 UAC。重新打开后会保留设置，请再点击开始。",
-            "重新打开",
-        ):
-            return
-        if elevate():
-            self.close()
-        else:
-            QMessageBox.information(
-                self, "没有切换权限", "Windows 未授予管理员权限，面板将继续以普通权限运行。"
-            )
-
     def start_one(self, code):
         self.begin(code)
 
@@ -444,7 +406,7 @@ class Window(QMainWindow):
             )
             return
         if not self.privileged:
-            self.relaunch()
+            QMessageBox.warning(self, "需要管理权限", "当前仅可设置和自检，请从开始菜单启动管理员版助手。")
             return
         if Confirm(self, c, plan, bool(only)).exec() != QDialog.DialogCode.Accepted:
             return
@@ -499,7 +461,6 @@ class Window(QMainWindow):
             self.detect,
         ):
             widget.setEnabled(value)
-        self.authorize.setEnabled(value and not self.privileged)
 
     def report(self, code, status, message):
         self.history.add(message)
@@ -624,19 +585,22 @@ def render(win, target):
 def show(target: Path | None = None):
     if target:
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
-    app = setup_app()
     try:
         conf = Config.load()
         records = load_records()
     except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
         if target:
             raise
+        app = setup_app()
         QMessageBox.critical(
             None,
             "设置或进度读取失败",
             f"已保留原文件。请检查 {DATA} 下的 settings.json 和 completed.json。\n{exc}",
         )
         return 1
+    if not target and conf.launch and not conf.game_exe:
+        conf.game_exe = detect_game()
+    app = setup_app()
     win = Window(conf, records, preview=bool(target))
     if target:
         render(win, target)

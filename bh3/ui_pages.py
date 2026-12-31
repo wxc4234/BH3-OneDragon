@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QStackedWidget,
     QWidget,
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from .battle import BEATS, ROLES, ROTATIONS, parse_combo
 from .config import KEYS, LABELS, LESSONS, MIRAGE_TYPES, STYLES, TASKS, TEAM_POS, Config, Team
+from .startup import detect_game
 from .ui_kit import Switch, button, card, checkbox, combo, field, layout, line, number, row, scroller, text
 
 
@@ -356,19 +358,22 @@ class Settings(Page):
     def __init__(self, c: Config):
         super().__init__()
         panel, box = card("游戏与登录")
-        self.launch = Switch("未运行时尝试启动游戏", c.launch)
+        self.launch = Switch("开始任务时自动启动游戏", c.launch)
         box.addLayout(
             option(
-                "未运行时尝试启动游戏",
-                "优先使用已运行的崩坏3。任务结束后保留游戏窗口，减少重复扫码。",
+                "开始任务时自动启动游戏",
+                "确认任务后优先连接已有窗口，未运行时启动下方客户端。任务结束保留登录状态。",
                 self.launch,
             )
         )
         self.exe = QLineEdit(c.game_exe)
         self.exe.setPlaceholderText("选择游戏安装目录中的 BH3.exe")
+        self.exe.setAccessibleName("崩坏3游戏路径")
+        self.discover = button("自动检测", "reload")
+        self.discover.clicked.connect(self.find_game)
         choose = button("浏览", "folder")
         choose.clicked.connect(self.browse)
-        box.addLayout(row(self.exe, choose))
+        box.addLayout(row(self.exe, self.discover, choose))
         box.addWidget(
             text(
                 "小米渠道服登录由你在手机上完成。遇到扫码页时停止输入，最多等待 10 分钟。助手不保存二维码、密码或登录凭据。",
@@ -435,6 +440,15 @@ class Settings(Page):
         file, _ = QFileDialog.getOpenFileName(self, "选择崩坏3客户端", self.exe.text(), "崩坏3 (BH3.exe)")
         if file:
             self.exe.setText(file)
+
+    def find_game(self):
+        path = detect_game()
+        if path:
+            self.exe.setText(path)
+        else:
+            QMessageBox.information(
+                self, "未找到唯一客户端", "已保留原路径。请点击「浏览」选择游戏安装目录中的 BH3.exe。"
+            )
 
     def apply(self, c):
         c.layout = self.mode.currentText()

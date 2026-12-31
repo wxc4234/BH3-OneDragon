@@ -129,6 +129,20 @@ def test_key_pairs_and_save_actual_temporary(win):
         win.preview = True
 
 
+def test_startup_switches_and_detection(win, monkeypatch):
+    s = win.settings
+    assert s.launch.isChecked() and not hasattr(win, "relaunch")
+    path = r"C:\Games\Honkai Impact 3rd Game\BH3.exe"
+    monkeypatch.setattr("bh3.ui_pages.detect_game", lambda: path)
+    s.discover.click()
+    assert win.value().game_exe == path
+    assert win.modified
+    s.launch.click()
+    assert not win.value().launch
+    win.save()
+    assert "自动启动已关闭" in win.queue.tail.placeholderText()
+
+
 def test_queue_progress_while_running(win):
     q = win.queue
     q.set_busy(True, ["login", "mail"])

@@ -11,6 +11,7 @@ import sys
 from importlib.metadata import distribution
 from pathlib import Path, PurePosixPath
 from tempfile import mkdtemp
+from xml.etree import ElementTree
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,15 +45,37 @@ def licenses(dest):
                 shutil.copyfile(file.locate(), target)
 
 
+def verify_manifest(exe, expected="requireAdministrator"):
+    from PyInstaller.utils.win32.winmanifest import read_manifest_from_executable
+
+    root = ElementTree.fromstring(read_manifest_from_executable(str(exe)))
+    levels = root.findall(".//{urn:schemas-microsoft-com:asm.v3}requestedExecutionLevel")
+    if len(levels) != 1 or levels[0].get("level") != expected or levels[0].get("uiAccess") != "false":
+        raise RuntimeError(f"Windows 启动清单不符合预期，要求 {expected} 且 uiAccess=false")
+    print(f"Windows 启动清单已验证 · {expected} · uiAccess=false", flush=True)
+
+
 def verify(stage):
+    """Exercise a separate offline build and verify the production payload without triggering UAC."""
+    from PyInstaller.archive.readers import CArchiveReader
+
     folder = stage / NAME
-    exe = folder / (NAME + ".exe")
+    main_exe = folder / (NAME + ".exe")
+    verify_manifest(main_exe)
+    probe = stage / "offline" / NAME
+    exe = probe / (NAME + ".exe")
+    verify_manifest(exe, "asInvoker")
+    primary, smoke = CArchiveReader(str(main_exe)), CArchiveReader(str(exe))
+    if primary.toc.keys() != smoke.toc.keys() or any(
+        primary.extract(key) != smoke.extract(key) for key in primary.toc
+    ):
+        raise RuntimeError("离线测试版与管理员发行版的应用代码不一致")
 
     def check(*args):
-        subprocess.run([str(exe), *args], cwd=folder, check=True, timeout=115)
+        subprocess.run([str(exe), *args], cwd=probe, check=True, timeout=115)
 
     check("--check")
-    report = folder / "data" / "diagnostic.txt"
+    report = probe / "data" / "diagnostic.txt"
     print(report.read_text("utf8"), flush=True)
     check("--ui-test", str(stage / "panel.png"))
     for suffix in ["", "-1", "-2", "-3", "-4", "-5", "-6", "-confirm", "-compact"]:
@@ -105,6 +128,7 @@ def package(stage, *, local=False, archive=False):
             or target.read_bytes() != path.read_bytes()
         ):
             shutil.copy2(path, target)
+    verify_manifest(dest / (NAME + ".exe"))
     print("本地目录", dest, flush=True)
     if archive:
         path = DIST / (NAME + "-Windows-x64.zip")
@@ -127,6 +151,14 @@ def main():
     BUILD.mkdir(exist_ok=True)
     stage = Path(mkdtemp(dir=BUILD, prefix="staging-"))
     print("暂存目录", stage, flush=True)
+    # Build both from the same source and verify identical Python code. Only the
+    # requireAdministrator executable is copied into dist or the portable zip.
+    freeze(stage / "offline", desktop=False)
+    freeze(stage, desktop=True)
+    package(stage, local=args.local, archive=args.zip)
+
+
+def freeze(stage, *, desktop):
     subprocess.run(
         [
             sys.executable,
@@ -135,6 +167,7 @@ def main():
             "--noconfirm",
             "--onedir",
             "--windowed",
+            *(["--uac-admin"] if desktop else []),
             "--noupx",
             "--name",
             NAME,
@@ -167,7 +200,6 @@ def main():
         cwd=ROOT,
         check=True,
     )
-    package(stage, local=args.local, archive=args.zip)
 
 
 if __name__ == "__main__":

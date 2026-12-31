@@ -3,9 +3,7 @@
 
 from __future__ import annotations
 
-import ctypes
 import os
-import subprocess
 import threading
 import time
 from collections import Counter
@@ -18,9 +16,10 @@ from .config import ACTIVITY_GOAL, ACTIVITY_TASKS, TASKS, Config, load_records, 
 from .flow import Mission, Step
 from .inspect import blocked, bridge, identify, login_state
 from .paths import DATA
+from .startup import admin, start_game
 from .training import advance, classroom_result, end_notice, find_beacon, interaction
 from .vision import Frame, engine
-from .windows import Camera, Controls, Interrupted, NotReady, Window, key_down
+from .windows import Camera, Controls, Interrupted, MissingWindow, NotReady, Window, game_running, key_down
 
 
 class Paused(RuntimeError):
@@ -29,10 +28,6 @@ class Paused(RuntimeError):
 
 class Stopped(Interrupted):
     pass
-
-
-def admin():
-    return bool(ctypes.windll.shell32.IsUserAnAdmin())
 
 
 class Switches:
@@ -104,6 +99,7 @@ class Runner:
         self.directory = directory
         self.code = ""
         self.window = None
+        self.cold_start = False
         self.camera = None
         self.controls = None
         self.records = {}
@@ -136,29 +132,54 @@ class Runner:
             self.switches.stop.wait(min(0.05, left))
 
     def connect(self):
-        deadline = time.monotonic() + 90
+        """Make at most one launch attempt, only before a client or game window has been seen."""
+        started = time.monotonic()
+        timeout = 90
         last = ""
-        launched = False
+        checked = False
+        activated = False
+        client = None
+        missing = "等待崩坏3游戏窗口"
         while True:
             self.switches.check()
             try:
-                self.window = Window.find()
-                self.window.check(grid=True)
+                window = Window.find()
+                checked = True
+                if not activated:
+                    activated = True
+                    window.activate()
+                window.check(grid=True)
+                self.window = window
                 return
+            except MissingWindow:
+                if not checked:
+                    checked = True
+                    if self.conf.launch:
+                        self.cold_start = True
+                        timeout = 180
+                        if game_running():
+                            missing = "BH3.exe 正在运行，等待游戏窗口就绪，不重复启动"
+                        else:
+                            self.switches.check()
+                            client = start_game(self.conf.game_exe)
+                            missing = "已启动 BH3.exe，等待游戏窗口。若出现小米登录页，请扫码"
+                    else:
+                        missing = "自动启动已关闭，请手动打开崩坏3，或在「游戏设置」中开启自动启动"
+                elif client is not None and time.monotonic() - started >= 8:
+                    status = client.poll()
+                    if status is not None and not game_running():
+                        raise Interrupted(
+                            f"BH3.exe 已退出（退出码 {status}），请先用米哈游启动器检查更新和游戏文件"
+                        ) from None
+                message = missing
             except NotReady as exc:
-                if self.window is None and self.conf.launch and not launched:
-                    exe = Path(self.conf.game_exe)
-                    if exe.name.lower() != "bh3.exe" or not exe.is_file():
-                        raise Interrupted("请设置有效的 BH3.exe 文件")
-                    subprocess.Popen([str(exe)], cwd=exe.parent)
-                    launched = True
-                    self.log("已请求启动游戏，请在游戏内完成登录")
-                if time.monotonic() > deadline:
-                    raise Interrupted(str(exc))
-                if str(exc) != last:
-                    last = str(exc)
-                    self.log(last + "，最多等待 90 秒")
-                self.delay(0.65)
+                message = str(exc)
+            if time.monotonic() - started >= timeout:
+                raise Interrupted("连接超时。" + message)
+            if message != last:
+                last = message
+                self.log(f"{last}，最多等待 {timeout} 秒", "waiting")
+            self.delay(0.65)
 
     def resume(self):
         self.controls.release()
@@ -533,11 +554,16 @@ class Runner:
         auth_start = None
         wait_info = ""
         obscured = 0.0
+        starting_game = self.cold_start and mission.code == "login"
+        idle_limit = 120 if starting_game else self.conf.wait_seconds
+        black_limit = 120 if starting_game else 10
         while True:
             try:
                 self.switches.check()
                 now = time.monotonic()
-                if auth_start is None and (now - start > 300 or now - last_progress > self.conf.wait_seconds):
+                if auth_start is not None and now - auth_start > 600:
+                    raise Interrupted("等待登录超过 10 分钟")
+                if auth_start is None and (now - start > 300 or now - last_progress > idle_limit):
                     raise Interrupted("画面超时，最后状态为" + (wait_info or "等待验证"))
                 try:
                     f = Frame(self.camera.read())
@@ -551,7 +577,7 @@ class Runner:
                         if now - obscured < 6:
                             self.delay(0.3)
                             continue
-                    if "全黑" in str(exc) and time.monotonic() - last_progress < 10:
+                    if "全黑" in str(exc) and time.monotonic() - last_progress < black_limit:
                         self.delay(0.35)
                         continue
                     raise
@@ -587,8 +613,6 @@ class Runner:
                     if auth_start is None:
                         self.log("需要本人在小米渠道扫码，已暂停操作，登录后自动继续", "login")
                         auth_start = now
-                    if now - auth_start > 600:
-                        raise Interrupted("等待登录超过 10 分钟")
                     gate.previous = None
                     self.delay(1.1)
                     continue
@@ -649,18 +673,25 @@ class Runner:
                 self.log("本轮没有需要执行的任务", "empty")
                 return True
             if not admin():
-                raise Interrupted("本机 BH3.exe 需要管理员权限。请用面板的授权按钮重新打开助手")
+                raise Interrupted("当前没有管理员权限，请从开始菜单启动管理员版助手")
             self.records = load_records(self.directory)
             monitor = threading.Thread(target=self.switches.monitor, daemon=True)
             monitor.start()
-            self.log("请切到游戏，5 秒后开始。F8 暂停或继续，F9 停止", "starting")
-            engine()
-            self.delay(5)
+            self.log("正在连接崩坏3，至少 5 秒后操作。F8 暂停或继续，F9 停止", "starting")
+            earliest = time.monotonic() + 5
             self.connect()
+            engine()
+            self.delay(max(0, earliest - time.monotonic()))
             with Camera(self.window, method=self.conf.capture) as cam:
                 self.camera = cam
                 self.controls = Controls(self.window, cam.bounds, self.switches.check)
                 self.log(f"已绑定崩坏3 · {cam.w} × {cam.h} · {self.conf.layout}")
+                if self.cold_start and plan[0] != "login":
+                    self.log("等待登录并进入舰桥，不重复执行登舰签到", "waiting")
+                    entry = Mission("login", self.conf)
+                    entry.entry_only = True
+                    self.drive(entry)
+                    self.controls.release()
                 self.in_queue = len(plan) > 1
                 for self.code in plan:
                     self.log("开始", "running")

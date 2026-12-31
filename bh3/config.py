@@ -334,7 +334,7 @@ class Config:
     adventure_world: str = "沿用当前"
     adventure_reward: str = "水晶"
     adventure_limit: int = 5
-    launch: bool = False
+    launch: bool = True
     game_exe: str = ""
 
     def validate(self):
@@ -403,10 +403,12 @@ class Config:
                 raise ValueError("只可用 A–Z、0–9、Shift 或 Space")
         if self.realm_vita and self.realm_expected != "孑遗千星":
             raise ValueError("千星开环方案请使用孑遗千星角色")
-        if self.launch and (
-            not Path(self.game_exe).is_absolute() or Path(self.game_exe).name.lower() != "bh3.exe"
-        ):
-            raise ValueError("请指定游戏目录下的 BH3.exe")
+        if not isinstance(self.game_exe, str):
+            raise TypeError("游戏路径应为文本")
+        if self.launch and self.game_exe:
+            from .startup import client_path
+
+            client_path(self.game_exe)
 
     def save(self, directory=DATA):
         self.validate()
@@ -418,6 +420,7 @@ class Config:
         if not path.is_file():
             return cls()
         data = json.loads(path.read_text(encoding="utf-8"))
+        data.pop("auto_admin", None)  # v0.5.1 preference superseded by the Windows executable manifest.
         data["teams"] = [Team(**d) for d in data["teams"]]
         conf = cls(**data)
         conf.keys.setdefault("interact", "R")

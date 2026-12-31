@@ -131,6 +131,7 @@ class Mission:
         self.points = None
         self.minimum_points = None
         self.allow_claims = True
+        self.entry_only = False
         self.rounds = 0
         self.realm = None
         self.adventure = None
@@ -173,9 +174,21 @@ class Mission:
                 and not self.hits["enter"]
             ):
                 return click("已登录，进入舰桥", enter, tag="enter", settle=2)
+            if auth == "登录后入口" and self.hits["enter"]:
+                return wait("正在进入舰桥")
             return Step("login", "等待小米渠道授权，请在游戏里本人扫码并确认")
         if f.text("加载中|正在加载|着色器编译|正在连接服务器", (250, 300, 1030, 420)):
             return wait("游戏正在加载")
+        if self.entry_only:
+            if is_signin(f) or monthly(f) or reward(f):
+                return stop("检测到待处理的领奖页，请手动处理或单独运行「登舰与签到」")
+            if f.text("活动公告|游戏公告|公告详情|登录公告", (0, 0, 1150, 222)) and (
+                x := f.match("close", (800, 0, 480, 280), 0.83)
+            ):
+                return click("关闭公告", x)
+            if bridge(f):
+                return Step("done", "已进入舰桥")
+            return wait("等待舰桥，未执行签到或领奖")
         if self.realm is not None:
             return self.realm.decide(f)
         if c == "prepare":

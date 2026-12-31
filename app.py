@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from bh3.config import TASKS, Config, load_records
-from bh3.paths import DATA
+from bh3.paths import DATA, FROZEN
 
 
 def output(data):
@@ -25,6 +25,14 @@ def output(data):
 
 
 def main():
+    # Source users may invoke Python directly. Ask before loading the UI. The Windows
+    # executable already requires elevation at creation time and never relaunches itself.
+    if not FROZEN and len(sys.argv) == 1:
+        from bh3.startup import admin, start_source_panel
+
+        if not admin():
+            return 0 if start_source_panel() else 1
+
     from bh3.windows import dpi_aware
 
     dpi_aware()
@@ -37,6 +45,8 @@ def main():
     cmd.add_argument("--practice", action="store_true", help="单独运行免费角色教学，需前台和管理员权限")
     cmd.add_argument("--run", action="store_true", help="仅允许执行已保存的无消耗非战斗任务")
     cmd.add_argument("--ui-test", type=Path, help="离线渲染各页到 PNG 文件")
+    if not FROZEN:
+        cmd.add_argument("--source-panel", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.probe or args.image:
         from bh3.inspect import diagnose, probe
@@ -63,8 +73,8 @@ def main():
             return 0
         if not args.practice and any(TASKS[k].cost or TASKS[k].combat for k in plan):
             raise ValueError("含战斗或消耗任务，请在桌面面板确认后执行")
-        if config.launch:
-            raise ValueError("自动启动游戏请在桌面面板确认后执行")
+        # CLI runs never start a client, even with the GUI default enabled.
+        config.launch = False
 
         def emit(code, state, line):
             if sys.stdout:

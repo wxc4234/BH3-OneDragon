@@ -151,9 +151,6 @@ class Queue(QWidget):
         self.tail.setMinimumHeight(44)
         self.tail.setReadOnly(True)
         self.tail.setMaximumBlockCount(80)
-        self.tail.setPlaceholderText(
-            "队列尚未启动。\n\n请先登录游戏并停在舰桥。开始后将崩坏3切到前台，移开悬浮窗口。"
-        )
         logs.addWidget(self.tail, 1)
         side.addWidget(recent, 1)
         main.addLayout(side)
@@ -161,6 +158,10 @@ class Queue(QWidget):
         self.refresh()
 
     def load_hints(self, c):
+        tip = "确认任务后自动连接或启动崩坏3。" if c.launch else "自动启动已关闭，请先打开崩坏3。"
+        self.tail.setPlaceholderText(
+            f"队列尚未启动。\n\n{tip}如遇登录页请扫码。运行时保持游戏在前台且无遮挡。"
+        )
         for code, item in self.items.items():
             t = TASKS[code]
             support = "已实测" if code in VERIFIED else "分段实测" if code in PARTIAL else "待实测"
