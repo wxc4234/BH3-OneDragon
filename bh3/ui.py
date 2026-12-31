@@ -27,7 +27,19 @@ from PySide6.QtWidgets import (
 )
 
 from . import VERSION
-from .config import ACTIVITY_GOAL, ACTIVITY_TASKS, MIRAGE_TYPES, TASKS, TEAM_POS, Config, load_records, period
+from .config import (
+    ACTIVITY_GOAL,
+    ACTIVITY_TASKS,
+    MIRAGE_TYPES,
+    REALM_AUTO,
+    REALM_NEW,
+    REALM_TAKEOVER,
+    TASKS,
+    TEAM_POS,
+    Config,
+    load_records,
+    period,
+)
 from .hud import GameHud, Preview
 from .lock import single_instance
 from .paths import DATA, RES
@@ -41,7 +53,7 @@ NAV = [
     ("queue", "一条龙", "每日历练值达到 600 后停止作战，04:00 刷新"),
     ("ship", "舰团委托", "设置材料提交方式和游戏金币补货规则"),
     ("team", "编队与战斗", "为已有预设配置动作循环，再按玩法指定方案"),
-    ("realm", "往世乐土", "单独领取周奖励，或按策略接管乐土挑战"),
+    ("realm", "往世乐土", "从舰桥自动进入深层序列，优先继续已有挑战"),
     ("spark", "历练与委托", "设置开放世界冒险委托，达到每日目标就停"),
     ("options", "游戏设置", "配置自动登录、悬浮球、画面识别和战斗按键"),
     ("time", "运行记录", "查看每一步操作和未完成的原因"),
@@ -60,9 +72,13 @@ def question(parent, title, message, go="确定", back="取消"):
     return box.clickedButton() is accept
 
 
-def start_instructions(plan):
+def start_instructions(plan, config=None):
+    if plan == ["realm_open"]:
+        return "自动进入出击 → 挑战 → 往世乐土 → 深层序列。停在关卡、准备或已有进度界面，不继续挑战、不开战。"
     if plan == ["realm"]:
-        return "乐土战斗会自动操作角色并选择刻印。请核对启动方式、增益和角色，结算时停止。"
+        if config is not None and config.realm_mode == REALM_TAKEOVER:
+            return "只接管已在进行的深层序列，按策略选刻印和战斗。"
+        return "助手会从舰桥自动进入往世乐土的深层序列。已在关内时从当前层继续。结算时停止，不进入浅层序列。"
     if plan == ["assist"]:
         return "先手动进入战斗，确认可以控制角色。助手只接管关内按键。"
     if plan == ["sortie"]:
@@ -103,13 +119,24 @@ def plan_details(c, plan):
             if code == "realm":
                 extra = (
                     c.realm_mode
-                    + (" · " + c.realm_expected if c.realm_mode == "新开深层序列" else "")
+                    + (" · " + c.realm_expected if c.realm_mode in (REALM_AUTO, REALM_NEW) else "")
                     + " · "
                     + str(c.realm_minutes)
                     + " 分钟"
                 )
-                if c.realm_mode == "新开深层序列":
-                    costs.append("将按游戏当前配置开始普通战斗，可能改变乐土挑战进度。")
+                if c.realm_mode in (REALM_AUTO, REALM_NEW):
+                    saved = (
+                        "优先续打，有进度时沿用原角色。"
+                        if c.realm_mode == REALM_AUTO
+                        else "遇到已有进度即停。"
+                    )
+                    buffs = "增益为空时自动补选一项。" if c.realm_auto_buff else "增益为空时停止。"
+                    costs.append(
+                        saved
+                        + "新开局会自动选择并核对出战角色，沿用当前难度和支援。"
+                        + buffs
+                        + "普通战斗会改变正式挑战进度。"
+                    )
             if code == "assist":
                 extra = "已进场角色"
             if code == "practice":
@@ -142,7 +169,7 @@ class Confirm(QDialog):
         view, info = scroller()
         body.addWidget(view, 1)
         info.addWidget(text(launch_summary(config), "body", True))
-        info.addWidget(text(start_instructions(plan), "notice", True))
+        info.addWidget(text(start_instructions(plan, config), "notice", True))
         info.addWidget(text("  →  ".join(TASKS[k].title for k in plan), "body", True))
         if single:
             info.addWidget(text("单项运行忽略今天的完成记录。", "small", True))
@@ -294,6 +321,7 @@ class Window(QMainWindow):
             self.combat.editors.widget(i).name.textChanged.connect(
                 lambda name, i=i: self.realm.scheme.setItemText(i, Combat.display_name(i, name))
             )
+        self.realm.open_stage.clicked.connect(lambda: self.start_one("realm_open"))
         self.realm.run.clicked.connect(lambda: self.start_one("realm"))
         self.realm.claim.clicked.connect(lambda: self.start_one("realm_reward"))
         self.settings = Settings(c)
@@ -499,9 +527,14 @@ class Window(QMainWindow):
             self.hud = None
         self.worker = None
         self.controls_enabled(True)
-        self.showNormal()
-        self.raise_()
-        self.activateWindow()
+        opened = worker.plan == ["realm_open"] and worker.success and not worker.problem
+        if opened:
+            # The level screen is the requested result. Don't cover it with our control panel.
+            self.navigate(self.stack.indexOf(self.realm))
+        else:
+            self.showNormal()
+            self.raise_()
+            self.activateWindow()
         if worker.mode in ("probe", "check"):
             self.queue.refresh()
             operation = "只读识别" if worker.mode == "probe" else "离线自检"
@@ -517,7 +550,7 @@ class Window(QMainWindow):
             self.queue.set_busy(False)
             self.history.list_files()
             if worker.success:
-                self.flag.setText("本轮完成")
+                self.flag.setText("已打开乐土" if opened else "本轮完成")
             else:
                 self.flag.setText("有跳过项" if worker.skipped and not worker.problem else "已停止")
         if worker.problem:

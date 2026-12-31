@@ -8,10 +8,11 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from hashlib import sha256
 
-from .config import REALM_DOORS, priorities
+from .config import REALM_DOORS, REALM_TAKEOVER, priorities
 from .doors import detect, steer, target
 from .flow import Step, back, claim_button, click, reward, stop, wait
-from .inspect import blocked, bridge, bridge_buttons, login_state
+from .inspect import blocked, bridge, login_state
+from .realm_entry import RealmEntry, deep_page, has_progress, hub, party_page, picker_page, shallow_page
 from .vision import normalize
 
 FAMILIES = REALM_DOORS.split()
@@ -47,13 +48,6 @@ def reward_panel(f):
     )
 
 
-def hub(f):
-    return bool(
-        f.text("命定的歧路|装甲强化|追忆之皿", (1048, 112, 232, 461), 0.73)
-        or (f.text("往世乐土|深层序列") and f.text("快速出击", (926, 498, 354, 222)))
-    )
-
-
 def label(f):
     if signet_panel(f):
         return "往世乐土 · 刻印"
@@ -61,14 +55,22 @@ def label(f):
         return "往世乐土 · 传送门"
     if reward_panel(f):
         return "往世乐土 · 周奖励"
+    if shallow_page(f):
+        return "往世乐土 · 非深层序列"
+    if has_progress(f):
+        return "往世乐土 · 已有进度"
+    if f.text("关卡效果变化|深层序列效果变化", (295, 15, 714, 201)):
+        return "往世乐土 · 关卡效果"
+    if f.text("^深层序列$", (701, 28, 522, 250)) and f.text("浅层序列"):
+        return "往世乐土 · 序列选择"
+    if picker_page(f) and f.text("深层序列|往世乐土"):
+        return "往世乐土 · 出战选角"
+    if party_page(f):
+        return "往世乐土 · 出战准备"
+    if deep_page(f):
+        return "往世乐土 · 深层序列"
     if hub(f):
         return "往世乐土 · 大厅"
-    if f.text("当前挑战进度") and f.text("继续挑战|直接结算"):
-        return "往世乐土 · 已有进度"
-    if f.match("er_deep", (113, 482, 381, 200), 0.88) or (
-        f.text("深层序列") and f.text("普通战斗|减负战斗|选择增益")
-    ):
-        return "往世乐土 · 深层序列"
     if floor_number(f) and f.match("pause", (0, 0, 169, 136), 0.8):
         return "往世乐土 · 关内"
     return ""
@@ -134,10 +136,12 @@ def panel_door(f, order):
 
 
 class Realm:
-    def __init__(self, c, *, collect=False):
+    def __init__(self, c, *, collect=False, open_only=False):
         self.c = c
         self.collect = collect
         self.hits = Counter()
+        self.entry = RealmEntry(c, self.hits, collect=collect, open_only=open_only)
+        self.open_only = open_only
         self.floor = 0
         self.claimed = False
         self.ending = ""
@@ -154,6 +158,7 @@ class Realm:
         self.past_fight = False
 
     def commit(self, d):
+        self.entry.commit(d)
         tag = d.tag
         if tag:
             self.hits[tag] += 1
@@ -194,8 +199,18 @@ class Realm:
             return stop("乐土出现消耗、失败或退出提示，保留当前进度")
         if self.collect:
             return self.weekly(f)
-        if f.text("确认|是否|直接结算|放弃|重置|购买|商店", (244, 72, 803, 504)) and not (
-            f.text("当前挑战进度") or signet_panel(f) or f.text("请选择下一层|请选择传送门")
+        if shallow_page(f):
+            return stop("当前为浅层序列，未开始挑战。仅支持深层序列")
+        if self.open_only:
+            if signet_panel(f) or (floor_number(f) and f.match("pause", (0, 0, 188, 152), 0.8)):
+                return Step("done", "已在乐土关内，未操作当前进度")
+            return self.navigate(f)
+        lobby = not self.in_stage and hub(f) and f.text("快速出击", (976, 515, 304, 205), 0.76)
+        if f.text("确认|是否|直接结算|放弃|重置|购买", (244, 72, 803, 504)) and not (
+            has_progress(f)
+            or signet_panel(f)
+            or f.text("请选择下一层|请选择传送门")
+            or f.text("关卡效果变化|关卡效果更新|深层序列效果变化", (295, 15, 714, 201))
         ):
             return stop("遇到未识别的乐土确认或商店，未继续")
         if f.text("挑战结束|挑战成功|通关结算|本次挑战已完成|深层序列结算", (226, 33, 868, 378)) and (
@@ -208,7 +223,9 @@ class Realm:
             if self.in_stage and not f.text("本层挑战|本层成绩|本层得分|前往下一层"):
                 return Step("done", f"已识别乐土结算 · 到达第 {self.floor} 层 · 已确认 {self.signets} 个刻印")
             return wait("等待明确的本局最终结算")
-        if f.text("乐土商店|商店购买|购买刻印|升级刻印|商店等级|猫猫商店|刻印升级|已售罄"):
+        if f.text("商店购买|购买刻印|升级刻印|商店等级|猫猫商店|刻印升级|已售罄") or (
+            not lobby and (f.text("乐土商店") or f.text("商店", (244, 72, 803, 504)))
+        ):
             return stop("进入乐土商店，未购物。离开商店后可使用关内接管")
         n = floor_number(f)
         pause = f.match("pause", (0, 0, 188, 152), 0.78)
@@ -239,13 +256,13 @@ class Realm:
         if self.in_stage:
             if (
                 f.match("er_dialog", (1078, 0, 202, 89), 0.9)
-                and f.text("下一句|点击继续|点击屏幕继续")
+                and f.text("下一句|点击继续|点击屏幕继续|点击任意处继续|^历史$|对话记录")
                 and self.hits["er_dialog"] < 18
             ):
                 return Step("key", "继续乐土对话", tag="er_dialog", settle=1.1)
             return wait("等待乐土关内楼层、战斗或刻印页")
-        if self.c.realm_mode == "关内接管":
-            return wait("请先进入乐土关内或刻印选择页")
+        if self.c.realm_mode == REALM_TAKEOVER:
+            return wait("仅关内接管模式，等待乐土关内画面")
         return self.navigate(f)
 
     def select(self, f):
@@ -331,59 +348,7 @@ class Realm:
         return Step("battle", "乐土关内战斗")
 
     def navigate(self, f):
-        if f.text("当前挑战进度"):
-            if self.collect:
-                return stop("有未完成挑战，未结算、未继续")
-            if self.c.realm_mode != "继续已有挑战":
-                return stop("已有乐土挑战进度，未覆盖。可改用「继续已有挑战」")
-            if a := f.text("^继续挑战$", (812, 422, 421, 202), 0.84):
-                return click("继续已有乐土挑战", a, tag="er_continue", settle=2.55)
-            return wait("等待继续挑战按钮，不点直接结算")
-        if not self.collect:
-            party = f.match("er_party", (0, 37, 168, 162), 0.87)
-            deep = f.match("er_deep", (103, 463, 424, 216), 0.87)
-            if party or deep or (f.text("深层序列") and f.text("普通战斗|减负战斗|支援角色")):
-                if self.c.realm_mode != "新开深层序列":
-                    return stop("未发现已有乐土挑战，未新开")
-                if f.text("消耗|挑战书|体力|是否|重置|解锁|购买|更换装备") or f.match(
-                    "er_no_buff", (479, 202, 161, 165), 0.91
-                ):
-                    return stop("请先核对乐土增益和准备条件")
-                if party or f.text("支援角色|助战角色|追忆之证"):
-                    expected = normalize(self.c.realm_expected)
-                    role_pattern = (
-                        r"^[孑子了]遗千星$" if expected == "孑遗千星" else "^" + re.escape(expected) + "$"
-                    )
-                    if not expected or not f.text(role_pattern, (23, 54, 1181, 545), 0.8):
-                        return wait("未核实指定的乐土角色，未开启挑战")
-                    if a := f.text("^(出击|开始战斗|战斗开始|开始挑战|开战)$", (891, 578, 389, 142), 0.87):
-                        return click("保留现有增益、难度和支援，开始深层序列", a, tag="er_start", settle=2.6)
-                    return wait("核对深层序列出击按钮")
-                if not self.hits["er_normal"] and (
-                    a := f.text("^普通战斗$", (1000, 481, 280, 155), 0.82)
-                    or f.match("er_normal", (1000, 481, 280, 155), 0.9)
-                ):
-                    return click("打开乐土普通战斗准备", a, tag="er_normal", settle=1.5)
-                return wait("核对普通战斗与增益")
-            if (
-                (a := f.text("^深层序列$", (701, 28, 522, 250), 0.8))
-                and not self.hits["er_deep"]
-                and (hub(f) or self.hits["er_quick"] or f.text("浅层序列"))
-            ):
-                return click("进入深层序列", a, tag="er_deep", settle=1.52)
-            if hub(f) and f.text("快速出击", (988, 522, 292, 198)) and not self.hits["er_quick"]:
-                return Step("key", "打开乐土快速出击", tag="er_quick", settle=1.3)
-        if bridge(f) and (a := bridge_buttons(f)["出击"]):
-            return click("舰桥 → 出击", a, tag="entry", settle=1.15)
-        if (f.text("^挑战$|^出击$|^活动$", (307, 12, 778, 198)) or self.hits["entry"]) and not self.hits[
-            "er_open"
-        ]:
-            a = f.text("^往世乐土$", (4, 89, 1272, 599), 0.8) or f.match("er_entry", (0, 85, 1280, 621), 0.82)
-            if a:
-                return click("进入往世乐土", a, tag="er_open", settle=2.05)
-            if not self.hits["er_tab"] and (tab := f.text("^挑战$", (510, 15, 442, 199), 0.78)):
-                return click("选择挑战页签", tab, tag="er_tab", settle=1.15)
-        return wait("等待往世乐土入口或对应关内画面")
+        return self.entry.navigate(f)
 
     def weekly(self, f):
         if f.text("当前挑战进度|直接结算|继续挑战|选择刻印|选择传送锚点"):

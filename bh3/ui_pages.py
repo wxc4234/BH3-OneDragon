@@ -572,19 +572,23 @@ class RealmPage(Page):
         from .doors import WEIGHTS
 
         panel, box = card()
-        self.run = button("运行乐土", "play", "primary")
+        self.run = button("自动挑战", "play", "primary")
+        self.open_stage = button("只打开关卡", "next")
+        self.open_stage.setToolTip("自动进入深层序列，停在关卡或已有进度界面，不会开战")
         self.claim = button("只领周奖励", "spark")
-        box.addLayout(row(text("深层序列", "h2"), text("待实测", "pill"), None, self.claim, self.run))
+        box.addLayout(
+            row(text("深层序列", "h2"), text("待实测", "pill"), None, self.claim, self.open_stage, self.run)
+        )
         self.enter = combo(REALM_MODES, c.realm_mode)
         self.role = QLineEdit(c.realm_expected)
         self.role.setMaxLength(24)
-        self.role.setPlaceholderText("新开挑战前须核对游戏角色名")
+        self.role.setPlaceholderText("输入出战角色名")
         self.timeout = number(3, 90, c.realm_minutes, " 分钟")
         self.scheme = combo([Combat.display_name(i, t.name) for i, t in enumerate(c.teams)])
         self.scheme.setCurrentIndex(c.selection["realm"])
         bar = row(
             field("启动方式", self.enter),
-            field("角色名称", self.role),
+            field("新开局出战角色", self.role),
             field("战斗方案", self.scheme),
             field("整局时限", self.timeout),
             gap=14,
@@ -600,7 +604,11 @@ class RealmPage(Page):
         use_vita = button("套用孑遗千星", "spark")
         use_vita.setToolTip("填入角色名、战斗循环和刻印、传送门优先级，保留启动方式")
         use_vita.clicked.connect(self.vita_preset)
-        box.addLayout(row(self.vita, None, use_vita))
+        self.auto_buff = checkbox("增益为空时自动补选", c.realm_auto_buff)
+        self.auto_buff.setToolTip(
+            "只在未选择增益时补选一项可辨认的增益，优先星环、雷电或通用增伤。已有选择会保留。"
+        )
+        box.addLayout(row(self.vita, self.auto_buff, None, use_vita, gap=17))
         self.help = text("", "notice", True)
         self.enter.currentIndexChanged.connect(self.sync)
         self.sync()
@@ -663,16 +671,29 @@ class RealmPage(Page):
         self.sync()
 
     def sync(self):
-        mode = self.enter.currentIndex()
-        self.role.setEnabled(mode == 2 and not self.vita.isChecked())
+        from .config import REALM_AUTO, REALM_NEW, REALM_RESUME, REALM_TAKEOVER
+
+        mode = self.enter.currentText()
+        may_start = mode in (REALM_AUTO, REALM_NEW)
+        self.role.setEnabled(may_start and not self.vita.isChecked())
+        self.auto_buff.setEnabled(may_start)
         if self.vita.isChecked():
             self.role.setText("孑遗千星")
+        self.run.setText(
+            {
+                REALM_AUTO: "自动挑战",
+                REALM_NEW: "新开挑战",
+                REALM_RESUME: "继续挑战",
+                REALM_TAKEOVER: "接管战斗",
+            }[mode]
+        )
         self.help.setText(
-            [
-                "请先进入关内或停在刻印页。使用当前角色和支援，只读取所选方案的战斗策略，不应用队伍位置。",
-                "从舰桥或乐土大厅进入深层序列。只点击「继续挑战」，没有可继续的进度时停止。",
-                "沿用当前难度、增益与支援，核对角色后开始普通战斗。已有进度时停止，不点减负或直接结算。",
-            ][mode]
+            {
+                REALM_AUTO: "舰桥 → 出击 → 挑战 → 往世乐土 → 深层序列。已有进度就续打，否则自动选择出战角色，沿用当前难度与支援开始普通战斗。",
+                REALM_RESUME: "自动进入深层序列，只继续已有进度。没有可继续的进度时停止。",
+                REALM_NEW: "自动进入深层序列，选择并核对出战位，沿用当前难度与支援开战。有进度时停止。",
+                REALM_TAKEOVER: "只接管已在进行的深层序列，从当前楼层或刻印选择页继续。",
+            }[mode]
             + (
                 " 专用循环会优先开环和机甲普攻，沿用所选方案的靠近和闪避开关。"
                 if self.vita.isChecked()
@@ -683,6 +704,7 @@ class RealmPage(Page):
     def apply(self, c):
         c.realm_vita = self.vita.isChecked()
         c.realm_mode = self.enter.currentText()
+        c.realm_auto_buff = self.auto_buff.isChecked()
         c.realm_expected = self.role.text().strip()
         c.realm_doors = self.doors.text().strip()
         c.realm_signs = self.signs.text().strip()

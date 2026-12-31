@@ -167,7 +167,8 @@ def test_lobby_navigation_and_weekly_never_starts(frame, bridge_frame):
 def test_resume_never_creates_or_overwrites(frame, bridge_frame):
     new = Mission("realm", Config(realm_mode=REALM_MODES[2], realm_expected="孑遗千星"))
     resume = Mission("realm", Config(realm_mode=REALM_MODES[1]))
-    assert Mission("realm", Config()).decide(bridge_frame).op == "wait"
+    assert Mission("realm", Config()).decide(bridge_frame).tag == "entry"
+    assert Mission("realm", Config(realm_mode="仅关内接管")).decide(bridge_frame).op == "wait"
     old = frame(("当前挑战进度", 781, 197), ("继续挑战", 989, 528), ("直接结算", 723, 532))
     assert new.decide(old).op == "stop"
     d = resume.decide(old)

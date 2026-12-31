@@ -65,6 +65,24 @@ def realm_loop(runner, mission):
                 if decision.tag == "relogin":
                     r.log("乐土登录状态发生变化，请在游戏内完成验证", "login")
                 raise Interrupted(decision.note)
+            if (
+                state.open_only
+                and decision.op not in ("wait", "done", "login")
+                and decision.tag
+                not in {
+                    "er_home",
+                    "entry",
+                    "er_tab",
+                    "er_open",
+                    "er_quick",
+                    "er_deep",
+                    "er_notice",
+                    "er_update",
+                    "session",
+                    "enter",
+                }
+            ):
+                raise Interrupted("只打开深层序列，已阻止其他操作")
             if decision.op == "battle":
                 hud = reader.scan(
                     f,
@@ -95,7 +113,7 @@ def realm_loop(runner, mission):
             if decision.op in ("login", "wait"):
                 if decision.op == "login":
                     r.log("乐土登录状态发生变化，请在游戏内完成登录", "login")
-                    raise Interrupted("登录状态变化，完成扫码后可用关内接管")
+                    raise Interrupted("登录状态变化，请重新登录后核对当前挑战")
                 gate.previous = None
                 if last != decision.note:
                     last = decision.note

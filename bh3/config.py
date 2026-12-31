@@ -97,10 +97,16 @@ TASKS = {
     "realm_reward": Task(
         "乐土周奖励", "周常", "从舰桥进入往世乐土，只检查已达成的周奖励，不开启挑战。", interval="always"
     ),
+    "realm_open": Task(
+        "打开乐土关卡",
+        "出击",
+        "从舰桥自动打开往世乐土深层序列，停在选关、准备页或已有进度界面，不开战。",
+        interval="always",
+    ),
     "realm": Task(
         "往世乐土",
         "出击",
-        "关内接管、继续已有挑战或按现有配置新开深层序列。自动战斗、选刻印和找门，结算后停止。",
+        "自动进入深层序列。优先续打，没有进度时按设置开局。战斗、选刻印和找门，结算后停止。",
         interval="always",
         combat=True,
     ),
@@ -163,9 +169,13 @@ PRESETS = {
     "往世乐土": ["realm"],
     "清空选择": [],
 }
-TERMINAL = {"practice", "sortie", "assist", "realm", "prepare"}
-INDEPENDENT = {"sortie", "assist", "realm", "prepare"}
-REALM_MODES = ("关内接管", "继续已有挑战", "新开深层序列")
+INDEPENDENT = {"sortie", "assist", "realm", "realm_open", "prepare"}
+TERMINAL = INDEPENDENT | {"practice"}
+REALM_AUTO = "自动挑战"
+REALM_RESUME = "继续已有挑战"
+REALM_NEW = "新开深层序列"
+REALM_TAKEOVER = "仅关内接管"
+REALM_MODES = (REALM_AUTO, REALM_RESUME, REALM_NEW, REALM_TAKEOVER)
 REALM_DOORS = "真我 浮生 黄金 救世 螺旋 天慧 繁星 刹那 戒律 旭光 无限 空梦 鏖灭"
 REALM_SIGNS = "全伤害提高 敌人受到的全伤害 元素穿透 物理穿透 元素伤害 物理伤害 回复能量 能量上限"
 VITA_DOORS = "真我 浮生 黄金 螺旋 救世 天慧 繁星 戒律 刹那 无限 旭光 空梦 鏖灭"
@@ -313,15 +323,16 @@ class Config:
     layout: str = "纯键盘"
     capture: str = "screen"
     skip: bool = True
-    realm_vita: bool = False
-    realm_mode: str = "关内接管"
-    realm_doors: str = REALM_DOORS
-    realm_signs: str = REALM_SIGNS
-    realm_exclusive: str = ""
+    realm_vita: bool = True
+    realm_mode: str = REALM_AUTO
+    realm_auto_buff: bool = True
+    realm_doors: str = VITA_DOORS
+    realm_signs: str = VITA_SIGNS
+    realm_exclusive: str = VITA_EXCLUSIVE
     realm_fallback: bool = True
     realm_walk: bool = True
     realm_minutes: int = 35
-    realm_expected: str = ""
+    realm_expected: str = "孑遗千星"
     lesson: str = "孑遗千星"
     mirage_type: str = "ice"
     floor: int = 1
@@ -394,6 +405,7 @@ class Config:
             "refill",
             "refill_max",
             "adventure_accept",
+            "realm_auto_buff",
             "realm_fallback",
             "realm_walk",
             "realm_vita",
@@ -427,9 +439,17 @@ class Config:
             return cls()
         data = json.loads(path.read_text(encoding="utf-8"))
         data.pop("auto_admin", None)  # v0.5.1 preference superseded by the Windows executable manifest.
+        # v0.6 and earlier defaulted to waiting in a room. The new explicit takeover
+        # option has a distinct value so a freshly saved preference survives reloads.
+        if data.get("realm_mode") == "关内接管":
+            data["realm_mode"] = REALM_AUTO
+            if data.get("realm_expected") == "":
+                data["realm_expected"] = "孑遗千星"
         data["teams"] = [Team(**d) for d in data["teams"]]
         conf = cls(**data)
         conf.keys.setdefault("interact", "R")
+        if "realm_open" not in conf.order and "realm" in conf.order:
+            conf.order.insert(conf.order.index("realm"), "realm_open")
         if "adventure" not in conf.order and "daily" in conf.order:
             conf.order.insert(conf.order.index("daily"), "adventure")
         conf.order.extend(key for key in TASKS if key not in conf.order)
@@ -473,8 +493,8 @@ class Config:
             raise ValueError("请将免费训练放在最后，编队与接管类任务需单独运行。")
         if "prepare" in plan and not self.teams[self.selection["prepare"]].position:
             raise ValueError("仅选编队需要设置游戏预设位置")
-        if "realm" in plan and self.realm_mode == "新开深层序列" and not self.realm_expected.strip():
-            raise ValueError("新开深层序列前，请填写乐土角色名用于核对")
+        if "realm" in plan and self.realm_mode in (REALM_AUTO, REALM_NEW) and not self.realm_expected.strip():
+            raise ValueError("自动开局需要核对出战位，请填写乐土角色名或套用孑遗千星方案")
         if len(plan) > 1 and any(k in plan for k in INDEPENDENT):
             raise ValueError("请单独运行乐土战斗、编队或战斗接管，也可点击任务右侧的三角。")
         if "commission" in plan and self.refill and not self.first_commission:

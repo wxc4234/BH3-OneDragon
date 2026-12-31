@@ -232,3 +232,34 @@ def test_adventure_settings_and_stop_policy(win):
     assert q.meter.current == 1 and q.items["adventure"].badge.text() == "达标留存"
     q.set_busy(False)
     assert "adventure" not in q.records
+
+
+def test_deep_default_and_independent_buttons(win, monkeypatch):
+    from bh3.config import REALM_AUTO, REALM_RESUME, REALM_TAKEOVER
+
+    page = win.realm
+    assert page.enter.currentText() == REALM_AUTO and page.run.text() == "自动挑战"
+    assert page.role.text() == "孑遗千星" and page.auto_buff.isChecked()
+    requested = []
+    monkeypatch.setattr(win, "start_one", requested.append)
+    page.open_stage.click()
+    page.run.click()
+    page.claim.click()
+    assert requested == ["realm_open", "realm", "realm_reward"]
+    assert "正式挑战进度" in plan_details(win.value(), ["realm"])
+    for mode in (REALM_RESUME, REALM_TAKEOVER):
+        page.enter.setCurrentText(mode)
+        assert not page.auto_buff.isEnabled()
+        assert win.value().realm_mode == mode
+
+
+def test_open_only_keeps_panel_minimized(win, app, monkeypatch):
+    monkeypatch.setattr(Work, "start", lambda self: None)
+    win.start_work(win.value(), ["realm_open"], "run")
+    app.processEvents()
+    assert win.isMinimized()
+    win.worker.success = True
+    win.finish()
+    app.processEvents()
+    assert win.isMinimized() and win.stack.currentWidget() == win.realm
+    assert "已打开" in win.flag.text() and win.hud is None

@@ -132,6 +132,7 @@ class Mission:
         self.minimum_points = None
         self.allow_claims = True
         self.entry_only = False
+        self.realm_route = False
         self.rounds = 0
         self.realm = None
         self.adventure = None
@@ -139,10 +140,10 @@ class Mission:
             from .adventure import Adventure
 
             self.adventure = Adventure(conf)
-        if code in ("realm", "realm_reward"):
+        if code in ("realm", "realm_open", "realm_reward"):
             from .realm import Realm
 
-            self.realm = Realm(conf, collect=code == "realm_reward")
+            self.realm = Realm(conf, collect=code == "realm_reward", open_only=code == "realm_open")
 
     def commit(self, step: Step):
         if self.adventure is not None:
@@ -194,6 +195,14 @@ class Mission:
         if f.text("加载中|正在加载|着色器编译|正在连接服务器", (250, 300, 1030, 420)):
             return wait("游戏正在加载")
         if self.entry_only:
+            if self.realm_route:
+                from .realm import label as realm_label
+                from .realm_entry import close_entrance_notice
+
+                if notice := close_entrance_notice(f):
+                    return notice
+                if realm_label(f) or (f.text("^挑战$|^出击$", (300, 12, 778, 198)) and f.text("^往世乐土$")):
+                    return Step("done", "已识别乐土入口或当前进度")
             if is_signin(f) or monthly(f) or reward(f):
                 return stop("检测到待处理的领奖页，请手动处理或单独运行「登舰与签到」")
             if f.text("活动公告|游戏公告|公告详情|登录公告", (0, 0, 1150, 222)) and (

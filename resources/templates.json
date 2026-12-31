@@ -405,6 +405,30 @@
       "origin": "assets/resource/base/image/周常/往世乐土/未选择增益.png",
       "sha256": "2535e1df73f69ce91743d48f3d0dedc9547cfd736da97163a5c7a36beb36e2af"
     },
+    "er_buff_check": {
+      "origin": "assets/resource/base/image/周常/往世乐土/增益选择/已选中.png",
+      "sha256": "e48854dd72c5e478ee8fdec8fa22d420be51b42eb0962250cd2d83e7d7586991"
+    },
+    "er_buff_limit": {
+      "origin": "assets/resource/base/image/周常/往世乐土/增益选择/负荷上限.png",
+      "sha256": "9e7baef6810b3fdace77f62f4c8b47a86c5051ef293fc2867175d573244d7053"
+    },
+    "er_buff_5": {
+      "origin": "assets/resource/base/image/周常/往世乐土/增益选择/buff条目/第二条和第三条.png",
+      "sha256": "71e7bcd93eb54974ecdaf615555f015bf7e66e47462e84cf75acf4bbb6787c1c"
+    },
+    "er_buff_10": {
+      "origin": "assets/resource/base/image/周常/往世乐土/增益选择/buff条目/第四第五条.png",
+      "sha256": "37febeead3d7bc3cb8f96ffb661ad3440f9d95444e9542621f3a0a80a6b3ed6e"
+    },
+    "er_buff_15": {
+      "origin": "assets/resource/base/image/周常/往世乐土/增益选择/buff条目/第六第七条.png",
+      "sha256": "b7340cbe2d987f7eb378d5900cf4718029f484ac8b22499e4e1926a77bd98369"
+    },
+    "er_lite": {
+      "origin": "assets/resource/base/image/周常/往世乐土/导航/减负战斗.png",
+      "sha256": "ddaae899edba3af488f9133e8a8aa60e2939d805219653f0f9d5b7a7ce85b8f7"
+    },
     "ow_menu_sakura": {
       "origin": "assets/resource/base/image/周常/冒险委托/樱色轮回/已进入樱色轮回世界菜单.png",
       "sha256": "ed79b3d18dfac3eb60ea361eebfbb937b9b7cedd8d77ad8224414d2a859a6791"

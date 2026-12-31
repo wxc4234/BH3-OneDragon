@@ -168,6 +168,8 @@ class Queue(QWidget):
             desc = c.describe_cost(code) if code == "commission" else t.desc
             if code in ACTIVITY_TASKS:
                 desc = "600 即停 · " + desc
+            if code == "realm":
+                desc = c.realm_mode + " · 深层序列 · 按策略作战、选刻印和找门。"
             detail = f"{t.section} · {support}\n{desc}"
             if t.cost and code != "commission":
                 detail += "\n" + c.describe_cost(code)

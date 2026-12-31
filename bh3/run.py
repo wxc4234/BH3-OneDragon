@@ -170,9 +170,10 @@ class Runner:
         self.log("正在核对登录状态，进入舰桥后继续本轮任务", "waiting")
         entry = Mission("login", self.conf)
         entry.entry_only = True
-        self.drive(entry)
+        entry.realm_route = first in ("realm", "realm_open", "realm_reward")
+        result = self.drive(entry)
         self.controls.release()
-        self.log("已进入舰桥，继续任务", "running")
+        self.log(result + "，继续任务", "running")
 
     def delay(self, seconds):
         until = time.monotonic() + seconds
@@ -611,7 +612,7 @@ class Runner:
         raise ValueError("无效的单轮次数")
 
     def drive(self, mission: Mission):
-        if mission.code == "realm":
+        if mission.code in ("realm", "realm_open"):
             from .realm_run import realm_loop
 
             return realm_loop(self, mission)

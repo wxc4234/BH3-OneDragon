@@ -72,9 +72,29 @@ def check():
             adventure.commit(adventure.decide(screen))
         if adventure.decide(screen).tag != expected:
             raise RuntimeError("冒险委托单项减负保护失效")
+    deep = Frame(dark.img, words=[Hit("深层序列", (80, 36, 150, 30)), Hit("普通战斗", (1090, 538, 100, 36))])
+    saved = Frame(
+        dark.img,
+        words=[
+            Hit("当前挑战进度", (678, 145, 221, 35)),
+            Hit("继续挑战", (922, 508, 110, 42)),
+            Hit("直接结算", (672, 508, 110, 42)),
+        ],
+    )
+    shallow = Frame(
+        dark.img, words=[Hit("浅层序列", (80, 36, 150, 30)), Hit("开始战斗", (1090, 538, 100, 36))]
+    )
+    for page, tag in ((deep, "er_normal"), (saved, "er_continue")):
+        if (
+            Mission("realm", config).decide(page).tag != tag
+            or Mission("realm_open", config).decide(page).op != "done"
+        ):
+            raise RuntimeError("深层序列入口保护失效")
+    if Mission("realm", config).decide(shallow).op != "stop":
+        raise RuntimeError("浅层入口保护失效")
     extra = "可选传送门模型未安装"
     if WEIGHTS.is_file():
         if detect(dark):
             raise RuntimeError("空白画面出现传送门误识别")
         extra = "乐土传送门模型校验与推理通过"
-    return f"离线自检通过 · {len(files)} 张模板 · 中文 OCR · {len(TASKS)} 项任务 · 登录与扫码保护通过 · 600 即停与单笔委托通过 · 空白帧无点击 · 购买保护通过 · {extra}"
+    return f"离线自检通过 · {len(files)} 张模板 · 中文 OCR · {len(TASKS)} 项任务 · 登录与扫码保护通过 · 600 即停与单笔委托通过 · 深层序列入口通过 · 空白帧无点击 · 购买保护通过 · {extra}"
